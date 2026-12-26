@@ -15,6 +15,7 @@ import {
   RTX_4090,
   rentalWorld,
   rentedBatch,
+  rentedWorker,
   startProvider,
   writeSettings,
 } from "../rental/support.ts";
@@ -776,6 +777,86 @@ describe("each later result and each missing job is judged by itself", () => {
     const said = (stepsReport(world.store).maybe_made?.old ?? []).join();
     assert.match(said, /sculpt of makes-anvil made a model of anvil/);
     assert.match(said, /sculpt of makes-both made a model of lantern/);
+  });
+
+  test("a failure by another batch does not get a batch judged whose own try had worked", () => {
+    const world = makeWorld();
+    const clay = stage("clay", { params: { files: ["c.txt"] }, gate: "owner" });
+    const shared = [
+      clay,
+      stage("sculpt", { needs: ["clay"], params: { files: ["a.glb"], fail_in_round: "shares-it" } }),
+    ];
+    make(world, "old", ["lantern"], shared);
+    approve(world, "lantern", "old", "clay");
+    run(world, "old");
+    queue(world, "shares-it", ["lantern"], shared);
+    approve(world, "lantern", "old", "clay", "redo");
+    run(world, "old");
+    approve(world, "lantern", "old-2", "clay");
+    run(world, "shares-it");
+    make(world, "newer", ["lantern"], [clay, made("sculpt", { needs: ["clay"] })]);
+    const report = stepsReport(world.store);
+    const sculptOfOld = report.assets
+      .flatMap(({ runs }) => runs.filter((each) => each.batch === "old"))
+      .flatMap(({ steps }) => steps.filter((step) => step.id === "sculpt"));
+    assert.deepEqual(
+      sculptOfOld.map(({ state }) => state),
+      ["failed"],
+    );
+    assert.equal(report.made_again.old, undefined);
+    assert.equal(report.maybe_made?.old, undefined);
+  });
+
+  test("a batch queued again under its name does not take over the tries of the one it replaced", () => {
+    const world = makeWorld();
+    const drawn = stage("cutout", { gate: "owner", params: { files: ["seed-1.cutout.png", "seed-2.cutout.png"] } });
+    make(world, "drawn", ["lantern"], [drawn]);
+    const template = join(world.store, "..", "template.json");
+    const approveSeed = (seed: number, params: object) => {
+      const shape = { ...batch(world, "b", [], [stage("shape", { params: { files: ["a.glb"], ...params } })]) };
+      const { assets: _, ...withoutAssets } = shape;
+      writeFileSync(template, JSON.stringify(withoutAssets));
+      const choice = ["--seed", String(seed), "--comment", "ok"];
+      const { code, stderr } = cli(world, "gate-2", "approve", "lantern", "drawn", template, ...choice);
+      assert.equal(code, 0, stderr);
+    };
+    approveSeed(1, { fail: "no luck" });
+    run(world, "b-lantern");
+    approveSeed(2, {});
+    make(world, "newer", ["lantern"], [made("shape")]);
+    assert.equal(stepsReport(world.store).made_again["b-lantern"], undefined);
+    const had = started(world).length;
+    assert.equal(run(world, "b-lantern").code, 0);
+    assert.equal(started(world).length, had + 1);
+  });
+
+  test("a result left on this computer does not make the same job free on a rented machine", async (t) => {
+    const world = rentalWorld();
+    const release = join(world.store, "..", "go");
+    const breaks = await startProvider(t, { cut_transfers: 1000 });
+    writeSettings(world, enabled(breaks, { prices: { [RTX_4090]: PRICE_PER_HOUR } }));
+    const params = { files: ["a.glb"], hold_until_file: release, seed: 1 };
+    const { tool, variants } = fakeWorker(world);
+    const gpu = { ...rentedWorker(), tool, variants };
+    const rents = batch(world, "old", ["lantern"], [stage("sculpt", { worker: "gpu", placement: "rented", params })], {
+      round: "old",
+      workers: { gpu },
+    });
+    assert.equal(addBatch(world, rents).code, 0);
+    run(world, "old");
+    const provider = await startProvider(t);
+    writeSettings(world, enabled(provider, { prices: { [RTX_4090]: PRICE_PER_HOUR } }));
+    queue(world, "local", ["lantern"], [stage("sculpt", { params })]);
+    const runner = cliStart(world, "run", "--batch", "local");
+    await until(() => started(world).length === 1, "the job to start");
+    runner.child.kill("SIGKILL");
+    await runner.exited;
+    writeFileSync(release, "");
+    await until(() => workerNotes(world).some(({ event }) => event === "end"), "the worker to end");
+    make(world, "other", ["lantern"], [made("hull")]);
+    make(world, "newer", ["lantern"], [made("hull"), made("sculpt")]);
+    refusesOld(world, /all it has left to run was made by newer/);
+    assert.equal(creations(await provider.state()).length, 0);
   });
 
   test("a batch that waited since before a later batch ran sees its result, whichever was queued first", () => {

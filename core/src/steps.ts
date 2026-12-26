@@ -350,6 +350,12 @@ function lastTries(events: RecordedEvent[]): Map<string, { at: string; madeNothi
   );
 }
 
+function isCollectedHere({ batch, stage }: StagePlan): boolean {
+  const definition = batch.stages.find((each) => each.stage === stage);
+  const worker = definition && own(batch.workers, definition.worker);
+  return definition?.placement !== "rented" && worker?.transport?.kind === "subprocess";
+}
+
 function stepsRefusedAMachine(events: RecordedEvent[]): Set<string> {
   return new Set(
     events.flatMap(({ type, data }) => {
@@ -753,13 +759,14 @@ function readSteps(
   );
   const waits = readWaits(store).filter((wait) => !over.has(wait.batch));
   const gateOf = gatesOf(entries.map(({ batch }) => ({ batch, plans: [] })));
-  const released = releasedBatches(events);
+  const queuedAt = new Map(entries.map(({ batch, added_at }) => [batch.name, added_at]));
+  const eventsSinceQueued = events.filter(({ data, at }) => at >= (queuedAt.get(String(data.batch)) ?? ""));
+  const released = releasedBatches(eventsSinceQueued);
   const planAt = new Map(
     [...allPlans.values()].flat().map((plan) => [JSON.stringify([plan.batch.name, plan.asset, plan.stage]), plan]),
   );
-  const tries = lastTries(events);
-  const refusedAMachine = stepsRefusedAMachine(events);
-  const queuedAt = new Map(entries.map(({ batch, added_at }) => [batch.name, added_at]));
+  const tries = lastTries(eventsSinceQueued);
+  const refusedAMachine = stepsRefusedAMachine(eventsSinceQueued);
   const plansOfEach = Map.groupBy([...allPlans.values()].flat(), ({ batch, asset }) =>
     JSON.stringify([batch.name, asset]),
   );
@@ -781,7 +788,7 @@ function readSteps(
     lastTryOf: (...step) => tries.get(JSON.stringify(step)),
     hasAResultToCollect: (...step) => {
       const plan = planAt.get(JSON.stringify(step));
-      return plan?.kind === "runnable" && holdsAGoodResult(join(jobsFolder(store), plan.key));
+      return plan?.kind === "runnable" && isCollectedHere(plan) && holdsAGoodResult(join(jobsFolder(store), plan.key));
     },
   });
   const made_again = Object.fromEntries(found.successors);

@@ -198,10 +198,8 @@ function judgeRun({ id: asset, runs }: AssetRuns, run: Run, judging: Judging): J
 
 function wasTriedInVain(asset: string, run: Run, step: Step, known: Known): boolean {
   if (isAccepted(run, step) || known.hasAResultToCollect?.(run.batch, asset, step.stage)) return false;
-  const ended = step.state === "failed" || step.state === "stopped";
-  if (!known.lastTryOf) return ended;
-  const last = known.lastTryOf(run.batch, asset, step.stage);
-  return last !== undefined && (ended || (last.madeNothing && step.state !== "running"));
+  if (!known.lastTryOf) return step.state === "failed" || step.state === "stopped";
+  return step.state !== "running" && known.lastTryOf(run.batch, asset, step.stage)?.madeNothing === true;
 }
 
 const mayBeStarted = (asset: string, run: Run, known: Known) =>
