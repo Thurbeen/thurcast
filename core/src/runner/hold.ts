@@ -1,8 +1,8 @@
 import { NAME } from "../compat.ts";
 import type { Stop } from "../documents.ts";
-import { recordEvent } from "./journal.ts";
+import { type RecordedEvent, recordEvent } from "./journal.ts";
 import { addToQueue, readQueue } from "./queue.ts";
-import type { QueueEntry, RunnerEvent } from "./schema.ts";
+import type { QueueEntry } from "./schema.ts";
 
 export const HELD_FOR_RELEASE = "queued on hold until it is released";
 
@@ -29,5 +29,5 @@ export const recordRelease = (store: string, batch: string) =>
     data: { batch },
   });
 
-export const releasedBatches = (events: Pick<RunnerEvent, "type" | "subject">[]): Set<string> =>
-  new Set(events.flatMap(({ type, subject }) => (type === RELEASED ? [subject] : [])));
+export const lastReleases = (events: Pick<RecordedEvent, "type" | "subject" | "at">[]): Map<string, string> =>
+  new Map(events.flatMap(({ type, subject, at }) => (type === RELEASED ? [[subject, at] as const] : [])));

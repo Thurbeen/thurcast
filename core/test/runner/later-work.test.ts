@@ -732,22 +732,26 @@ describe("each later result and each missing job is judged by itself", () => {
     refusesOld(world, /all it has left to run was made by newer/);
   });
 
+  const heldUntil = (world: World) => join(world.store, "..", "go");
+  const held = (world: World, step: string) =>
+    stage(step, { params: { files: ["a.glb"], hold_until_file: heldUntil(world) } });
+  const killDuring = async (world: World, name: string) => {
+    const before = started(world).length;
+    const runner = cliStart(world, "run", "--batch", name);
+    await until(() => started(world).length === before + 1, "the job to start");
+    runner.child.kill("SIGKILL");
+    await runner.exited;
+    process.kill(workerNotes(world).at(-1)?.pid ?? 0, "SIGKILL");
+  };
+  const letTheHeldRun = (world: World) => writeFileSync(heldUntil(world), "");
+
   test("a shared job that was cut short in another batch is no redo that a person asked for", async () => {
     const world = makeWorld();
-    const release = join(world.store, "..", "go");
-    const held = (step: string) => stage(step, { params: { files: ["a.glb"], hold_until_file: release } });
-    const killDuring = async (name: string, stages: Stages) => {
-      queue(world, name, ["lantern"], stages);
-      const before = started(world).length;
-      const runner = cliStart(world, "run", "--batch", name);
-      await until(() => started(world).length === before + 1, "the job to start");
-      runner.child.kill("SIGKILL");
-      await runner.exited;
-      process.kill(workerNotes(world).at(-1)?.pid ?? 0, "SIGKILL");
-    };
-    await killDuring("old", [held("hull"), held("sculpt")]);
-    await killDuring("shares-it", [held("sculpt")]);
-    writeFileSync(release, "");
+    queue(world, "old", ["lantern"], [held(world, "hull"), held(world, "sculpt")]);
+    await killDuring(world, "old");
+    queue(world, "shares-it", ["lantern"], [held(world, "sculpt")]);
+    await killDuring(world, "shares-it");
+    letTheHeldRun(world);
     make(world, "newer", ["lantern"], [made("hull"), made("sculpt")]);
     refusesOld(world, /all it has left to run was made by newer/);
   });
@@ -822,10 +826,7 @@ describe("each later result and each missing job is judged by itself", () => {
       ["lantern"],
       [stage("cutout", { gate: "owner", params: { files: ["seed-1.cutout.png", "seed-2.cutout.png"] } })],
     );
-  const isOffered = (world: World, name: string) => {
-    const { made_again, maybe_made } = stepsReport(world.store);
-    return made_again[name] === undefined && maybe_made?.[name] === undefined;
-  };
+  const isOffered = (world: World, name: string) => stepsReport(world.store).made_again[name] === undefined;
 
   test("a batch queued again under its name does not take over the tries of the one it replaced", () => {
     const world = makeWorld();
@@ -905,6 +906,67 @@ describe("each later result and each missing job is judged by itself", () => {
       refusesOld(world, /all it has left to run was made by newer/);
       assert.equal(creations(await provider.state()).length, 0);
     });
+
+  const stopAndResume = (world: World, name: string) => {
+    assert.equal(cli(world, "stop", "--batch", name, "--reason", "not yet").code, 0);
+    assert.equal(cli(world, "resume", "--batch", name).code, 0);
+  };
+  const saidAbout = (world: World, name: string) => (stepsReport(world.store).maybe_made?.[name] ?? []).join("\n");
+
+  test("a release of another batch that shares a job does not ask for that job again", async () => {
+    const world = makeWorld();
+    queue(world, "old", ["lantern"], [held(world, "sculpt")]);
+    await killDuring(world, "old");
+    queue(world, "shares-it", ["lantern"], [held(world, "sculpt")]);
+    letTheHeldRun(world);
+    make(world, "newer", ["lantern"], [made("sculpt")]);
+    stopAndResume(world, "shares-it");
+    refusesOld(world, /all it has left to run was made by newer/);
+    assert.ok(isOffered(world, "shares-it"), "the released batch itself is on offer");
+    assert.match(saidAbout(world, "shares-it"), /a person asked for the missing one again/);
+  });
+
+  test("an own release from before the last own try does not ask for the job again", async () => {
+    const world = makeWorld();
+    queue(world, "old", ["lantern"], [held(world, "sculpt")]);
+    await killDuring(world, "old");
+    stopAndResume(world, "old");
+    await killDuring(world, "old");
+    queue(world, "shares-it", ["lantern"], [held(world, "sculpt")]);
+    letTheHeldRun(world);
+    make(world, "newer", ["lantern"], [made("sculpt")]);
+    stopAndResume(world, "shares-it");
+    refusesOld(world, /all it has left to run was made by newer/);
+  });
+
+  test("a released batch that runs whole names the later models of the jobs that it makes once more", async () => {
+    const world = makeWorld();
+    queue(world, "old", ["anvil", "lantern", "scout"], [held(world, "sculpt")]);
+    await killDuring(world, "old");
+    make(world, "newer", ["anvil", "lantern"], [made("sculpt")]);
+    stopAndResume(world, "old");
+    assert.ok(stepsReport(world.store).made_again.old === undefined, "scout is still to make");
+    assert.match(saidAbout(world, "old"), /of anvil later\. It may be .*a person asked for the missing one again/);
+    assert.match(
+      saidAbout(world, "old"),
+      /of lantern later\. It is the missing sculpt, and this batch makes it once more/,
+    );
+    assert.match(
+      cli(world, "run", "--batch", "old", "--dry-run").stdout,
+      /of lantern later\. It is the missing sculpt/,
+    );
+  });
+
+  test("a failed batch that runs whole names the jobs that it makes once more", () => {
+    const world = makeWorld();
+    make(world, "old", ["anvil", "lantern"], [failsAlways("sculpt", 1)]);
+    make(world, "newer", ["anvil"], [made("sculpt")]);
+    assert.equal(stepsReport(world.store).made_again.old, undefined);
+    assert.equal(
+      saidAbout(world, "old"),
+      "sculpt of newer made a model of anvil later. It is the missing sculpt, and this batch makes it once more.",
+    );
+  });
 
   test("a batch that waited since before a later batch ran sees its result, whichever was queued first", () => {
     const world = makeWorld();
