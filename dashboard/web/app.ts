@@ -7191,25 +7191,38 @@ async function pickDesign(holder: HTMLElement, clicked?: HTMLElement, unanswered
     );
     const answer = (await res.json().catch(() => ({}))) as {
       error?: string;
+      recorded?: boolean;
       waiting?: string;
       not_copied?: string;
     };
+    if (answer.error && answer.recorded) {
+      toast(answer.error, "error");
+      return await readAfterAPick(asset);
+    }
     if (!res.ok) throw new Error(answer.error ?? `${res.status}`);
     if (answer.not_copied) toastNotCopied(answer.not_copied);
     const written = (state.stepNotes[key] ?? "").trim();
     forgetNotes(key);
     if (written) toastUntilClosed(`A design of ${asset} was picked. Your note was not sent: “${written}”`);
     toast(`${holder.dataset.stage} of ${asset}: design ${design} picked${answer.waiting ? `: ${answer.waiting}` : ""}`);
-    if (route() === "workflow") return await readTrackAgain();
-    state.steps = await getJson<StepsReport>("/api/steps");
-    state.summary = await getJson<Summary>("/api/summary");
-    await loadInbox();
+    await readAfterAPick(asset);
   } catch (error) {
     toast(`Not recorded: ${(error as Error).message}`, "error");
   } finally {
     if (state.stepSending === key) state.stepSending = undefined;
     onItsWay.delete(key);
     render();
+  }
+}
+
+async function readAfterAPick(asset: string) {
+  try {
+    if (route() === "workflow") return await readTrackAgain();
+    state.steps = await getJson<StepsReport>("/api/steps");
+    state.summary = await getJson<Summary>("/api/summary");
+    await loadInbox();
+  } catch {
+    toast(`Your pick for ${asset} is recorded, but the page could not be read again. Reload it.`, "error");
   }
 }
 

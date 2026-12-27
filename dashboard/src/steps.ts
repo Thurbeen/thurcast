@@ -39,7 +39,7 @@ import {
   type StartForecast,
   type StageToRun,
 } from "../../core/src/estimate.ts";
-import { type BatchATemplate, pickDesign, pickEstimate } from "../../core/src/gate-1.ts";
+import { type BatchATemplate, pickDesign, RecordedButNotQueued, pickEstimate } from "../../core/src/gate-1.ts";
 import type { Place } from "../../core/src/paths.ts";
 import { recordedSteps } from "../../core/src/recorded-steps.ts";
 import { madeWith } from "../../core/src/references/create.ts";
@@ -609,6 +609,7 @@ export async function designPick(config: Config, body: unknown, agentTask?: stri
       : { batch: null, ...after, waiting: picked.waiting };
   } catch (error) {
     if (error instanceof AnotherIsRecorded) throw new Refused(503, error.message);
+    if (error instanceof RecordedButNotQueued) throw new Refused(409, error.message, { recorded: true });
     if (error instanceof Refusal || error instanceof ContractError) throw new Refused(409, error.message);
     throw error;
   }

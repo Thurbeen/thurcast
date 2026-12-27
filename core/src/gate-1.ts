@@ -153,6 +153,23 @@ export function pickEstimate(store: string, request: DesignPick): RunEstimate | 
   return estimate(readHistory(store), batch.stages, batch.assets.length);
 }
 
+export class RecordedButNotQueued extends Refusal {
+  constructor({ design, asset }: DesignPick, cause: unknown) {
+    const why = cause instanceof Error ? cause.message : String(cause);
+    super(
+      `the pick of design ${design} of ${asset} is recorded, but its batch could not be queued: ${why}. Pick it again to queue the batch`,
+    );
+  }
+}
+
+function queuedFor<Queued>(request: DesignPick, queue: () => Queued): Queued {
+  try {
+    return queue();
+  } catch (cause) {
+    throw new RecordedButNotQueued(request, cause);
+  }
+}
+
 export function pickDesign(store: string, request: DesignPick): Picked {
   const { asset, round, design, by, words, batchA: template } = request;
   const { file, sha256 } = pickedDesign(store, request);
@@ -197,14 +214,17 @@ export function pickDesign(store: string, request: DesignPick): Picked {
   if (problems.length) throw new Refusal(`batch A for ${asset} is refused: ${problems.join("; ")}`);
   const forecast = forecastBatch(store, batch, request.agentTask);
   const review = recordReview(store, pick, new Date(), how);
-  if (supersedes)
-    writeEntry(store, {
-      ...supersedes,
-      state: "stopped",
-      stop: { reason: `replaced by the pick of design ${design} of round ${round}`, at: new Date().toISOString() },
-    });
-  if (!earlier) return { review, queued: addToQueue(store, batch, "batch A"), ...forecast };
-  const queued: QueueEntry = { version: 2, state: "queued", added_at: new Date().toISOString(), batch };
-  writeEntry(store, queued);
+  const queued = queuedFor(request, () => {
+    if (supersedes)
+      writeEntry(store, {
+        ...supersedes,
+        state: "stopped",
+        stop: { reason: `replaced by the pick of design ${design} of round ${round}`, at: new Date().toISOString() },
+      });
+    if (!earlier) return addToQueue(store, batch, "batch A");
+    const entry: QueueEntry = { version: 2, state: "queued", added_at: new Date().toISOString(), batch };
+    writeEntry(store, entry);
+    return entry;
+  });
   return { review, queued, ...forecast };
 }

@@ -1,10 +1,11 @@
 import assert from "node:assert/strict";
 import type { ChildProcess } from "node:child_process";
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { after, before, describe, test } from "node:test";
 import { readQueue, writeEntry } from "../../core/src/runner/queue.ts";
 import { recordReview } from "../../core/src/runner/reviews.ts";
+import { readReviews } from "../../core/src/runner/review-log.ts";
 import { PROFILE } from "../../core/test-klein/support.ts";
 import { addBatch, batch, cli, makeWorld, stage, tempDir, type World } from "../../core/test/runner/support.ts";
 import { Browser, cornersShown, findChromium, markedPng, VIEWPORTS } from "./browser.ts";
@@ -257,6 +258,73 @@ describe("gate 1 on the dashboard", () => {
     } finally {
       await browser.close();
     }
+  });
+});
+
+describe("what the page says of a pick that was recorded", {
+  skip: findChromium() ? false : "no Chromium found: set CHROME_BIN to run the browser checks",
+}, () => {
+  let world: World;
+  let browser: Browser;
+  let base: string;
+  let server: ChildProcess;
+  const picksRecorded = (asset: string) => readReviews(world.store).filter((review) => review.asset === asset).length;
+  const batchesOf = (asset: string) =>
+    readQueue(world.store).filter(({ batch: { name } }) => name === `a1-${asset}`).length;
+  const pickFirst = async (asset: string, before = "") => {
+    const button = `document.querySelector('.inbox-detail [data-asset="${asset}"] [data-action="step-pick"]')`;
+    await browser.open(`${base}/p/demo/review?asset=${asset}`, button);
+    if (before) await browser.evaluate(before);
+    await browser.evaluate(`${button}.click()`);
+    await browser.confirm("the pick");
+    await browser.until("document.querySelector('.toast')", "a message");
+    await browser.until(`!document.querySelector('[data-action="step-pick"]:disabled')`, "the pick to be over");
+    return browser.evaluate<string>("document.querySelector('.toasts').textContent");
+  };
+
+  before(async () => {
+    world = makeWorld();
+    for (const asset of ["bell", "drum"]) assert.equal(addBatch(world, previewed(world, asset)).code, 0);
+    cli(world, "run");
+    writeJson(join(world.store, "_pipeline", "settings.json"), RENTALS_ON);
+    ({ base, server } = await serve(world, { batch_a: BATCH_A }));
+    browser = await Browser.launch(findChromium() as string);
+  });
+
+  after(async () => {
+    await browser?.close();
+    server?.kill();
+  });
+
+  test("a pick whose batch cannot be queued is said to be recorded, and the repeat queues it", async () => {
+    const queue = join(world.store, "_pipeline", "queue");
+    chmodSync(queue, 0o555);
+    const said = await pickFirst("bell").finally(() => chmodSync(queue, 0o755));
+    assert.deepEqual([picksRecorded("bell"), batchesOf("bell")], [1, 0]);
+    assert.match(said, /design 1 of bell is recorded, but its batch could not be queued: .*Pick it again/);
+    assert.doesNotMatch(said, /Not recorded/);
+    assert.equal((await pickAt(base, "bell", 1)).status, 200);
+    assert.deepEqual([picksRecorded("bell"), batchesOf("bell")], [1, 1]);
+  });
+
+  test("a pick is not called unrecorded when only the page cannot be read again", async () => {
+    const said = await pickFirst(
+      "drum",
+      `{
+        const real = window.fetch;
+        let picked = false;
+        window.fetch = async (url, options) => {
+          if (picked && !options?.method && !String(url).includes("/events")) throw new TypeError("offline");
+          const answer = await real(url, options);
+          picked ||= String(url).endsWith("/api/designs/pick");
+          return answer;
+        };
+      }`,
+    );
+    assert.deepEqual([picksRecorded("drum"), batchesOf("drum")], [1, 1]);
+    assert.match(said, /of drum: design 1 picked/);
+    assert.match(said, /could not be read again/);
+    assert.doesNotMatch(said, /Not recorded/);
   });
 });
 

@@ -510,6 +510,7 @@ describe("the command line warns of the agent cap as the route does", () => {
     const failed = await pickTheSecond();
     chmodSync(queue, 0o755);
     assert.notEqual(failed.code, 0);
+    assert.match(failed.stderr, /design 2 of kettle is recorded, but its batch could not be queued/);
     assert.equal(picks().length, before + 1);
 
     const repeat = await pickTheSecond();
