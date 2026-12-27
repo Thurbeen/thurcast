@@ -67,11 +67,13 @@ The jobs that count are those that a run would start or reach after them, as the
 
 **Each result and each job is judged by itself.** A result that several batches show is one result, named after the batch that made it. It is later than a job when it was made after the job was last tried, after the batch of the job was queued and after the inputs of the job were made. What happened to other jobs does not matter. The tries of a batch are read from its own entries in the journal of the runner: batches with exactly the same job share one record, and a later batch in the same round writes over it. So a try by another batch is no try of this one, and neither is one from before this batch was queued, by an earlier batch with its name. A stop is no try. A release asks again for the jobs that it finds stopped, or already set back by a release, and not tried since. It asks in the name of the released batch only, until any batch tries that job again or the released batch is queued again under its name (`core/src/asked-again.ts`). When two batches with the same job are released, both ask, and one new try uses up both requests. Where an older journal does not show who released the job, every batch with that job asks.
 
-**A released batch can still be refused.** The refusal names the later batch and says that `--again` starts it. Nothing is paid until then. There are three such cases, when a later batch made the work:
+**A released batch can still be refused.** A release asks only for jobs that it finds stopped. When a later batch made the work and the release found no stopped job, the batch stays refused. The refusal names the later batch and says that `--again` starts it, and nothing is paid until then. Examples:
 
-- A later batch of the same round, with other settings, ran after the stop and before the release. It wrote over the record of the stopped job, so the release does not find that job. Another stop and resume does not help.
-- The batch was released by a version that did not record releases, and another batch with the same job was released since. Another stop and resume brings the batch back.
-- The step before the stopped job was sent back at the moment of the release. Another stop and resume, once that step is approved, brings the batch back.
+- The job had failed, or it had never started, when the batch was stopped.
+- A later batch of the same round, with other settings, ran after the stop and before the release, and wrote over the record of the stopped job.
+- The step before the stopped job was sent back at the moment of the release. When the same result of that step is approved after all, another stop and resume brings the batch back. When the step was made anew, it does not.
+
+A release by a version that did not record releases counts until another batch with the same job is released. Another stop and resume brings the first batch back.
 
 **A finished result can wait on this computer.** When a runner was killed after a job on this computer had finished, its result waits in the job folder and the next run takes it: nothing is made again, so that job does not hold its batch back.
 
@@ -95,7 +97,7 @@ So a model that surely belongs to one job puts no other job in doubt, unless the
 
 What was made on a rented machine counts also while rentals are off. `core/src/finished-elsewhere.ts` finds the batches whose steps a later batch finished, by the names of the steps. `core/src/replaced-batches.ts` asks it first and can only add to it: what it holds back is still to make in two cases only, a redo that a person asked for since, and a job that takes the current picture itself and no older one, while every file behind each later model is traced to another version. For this exception every later model counts: also one that surely belongs to another job, that the store cannot date, or that was refused and still has its files. One that was sent back and waits for its redo has none, so it does not count. A model that the batch shows as its own result does not, also when a later batch made it from the same job. The answer is the same for the lists, `thurcast status`, the dry run, the page and the start of a run, and a run [refuses](runner.md#which-batches-a-run-starts) a batch that is made again or in doubt unless it is asked for with `--again`. In the JSON answers, `made_again` holds the batches (`redone_by`, `maybe_by` when in doubt, or `replaced_by`) and `maybe_made` the sentences about what differs.
 
-A redo that a person asked for (a send-back, a Regenerate, or a job that was cut short and released) is work that is left, so such a batch is never called made again. A step of the same name does count whatever its settings are, and so does a model that was passed over for an older version: `--again` starts the batch all the same. A failed job is offered whatever came later when the store does not say when it failed.
+A redo that a person asked for (a send-back, a Regenerate, or a stopped job that a release asks for) is work that is left, so such a batch is never called made again. A step of the same name does count whatever its settings are, and so does a model that was passed over for an older version: `--again` starts the batch all the same. A failed job is offered whatever came later when the store does not say when it failed.
 
 ## Steps
 
