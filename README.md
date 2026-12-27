@@ -1,6 +1,6 @@
 # Thurcast
 
-<img src="brand/icon.svg" width="72" height="72" alt="">
+<img src="brand/icon-animated.svg" width="96" height="96" alt="">
 
 **Tell your coding agent what your game needs. Approve the picture. Get a 3D model you can use.**
 

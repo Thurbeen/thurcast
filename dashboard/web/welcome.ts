@@ -283,5 +283,5 @@ root.addEventListener("submit", async (event) => {
 });
 
 const intro = document.getElementById("intro") as HTMLElement;
-intro.innerHTML = `<h1>${esc(PITCH.title)}</h1><p class="muted">${esc(PITCH.body)}</p>`;
+intro.innerHTML = `<img class="welcome-logo" src="/icon-animated.svg" width="96" height="96" alt=""><h1>${esc(PITCH.title)}</h1><p class="muted">${esc(PITCH.body)}</p>`;
 load();

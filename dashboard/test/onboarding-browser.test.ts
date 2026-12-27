@@ -83,6 +83,12 @@ describe("the onboarding wizard in a browser", {
         assert.ok(
           (await browser.evaluate<boolean>(shown("Codex"))) && (await browser.evaluate<boolean>(shown("Not found"))),
         );
+        assert.deepEqual(
+          await browser.evaluate(
+            `(() => { const logo = document.querySelector("#intro img"); return [new URL(logo.src).pathname, logo.alt, logo.naturalWidth > 0, logo.width, logo.height]; })()`,
+          ),
+          ["/icon-animated.svg", "", true, 96, 96],
+        );
         assert.ok(await fitsTheWidth(), "the harness step fits the width");
         await snapshot(viewport, "1-harness");
 
