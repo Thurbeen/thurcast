@@ -2,7 +2,9 @@ import assert from "node:assert/strict";
 import type { ChildProcess } from "node:child_process";
 import { chmodSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { setTimeout as sleep } from "node:timers/promises";
 import { after, before, describe, test } from "node:test";
+import { pickDesign } from "../../core/src/gate-1.ts";
 import { readQueue, writeEntry } from "../../core/src/runner/queue.ts";
 import { recordReview } from "../../core/src/runner/reviews.ts";
 import { readReviews } from "../../core/src/runner/review-log.ts";
@@ -79,6 +81,20 @@ const workflowOf = async (base: string) =>
     gates: { id: string; waiting: Position[] }[];
     assets: Position[];
   };
+
+const LONGER_THAN_A_MESSAGE_MS = 6000;
+
+function startedFrom(world: World, asset: string, picked: string) {
+  const file = join(world.store, asset, "manifest.json");
+  const manifest = JSON.parse(readFileSync(file, "utf8"));
+  const sha256 = manifest.rounds.r1.stages.preview.outputs[picked];
+  manifest.rounds.r1.stages.concept = {
+    ...manifest.rounds.r1.stages.preview,
+    inputs: { [picked]: sha256 },
+    outputs: {},
+  };
+  writeJson(file, manifest);
+}
 
 const pickAt = (base: string, asset: string, design: number) =>
   fetch(`${base}/p/demo/api/designs/pick`, {
@@ -261,6 +277,41 @@ describe("gate 1 on the dashboard", () => {
   });
 });
 
+test("a pick that goes back to a design whose batch another pick stopped queues that design again", () => {
+  const world = makeWorld();
+  assert.equal(addBatch(world, previewed(world, "bowl")).code, 0);
+  cli(world, "run");
+  writeJson(join(world.store, "_pipeline", "settings.json"), RENTALS_ON);
+  const pick = (design: number) =>
+    pickDesign(world.store, {
+      asset: "bowl",
+      round: "r1",
+      design,
+      by: "Ada",
+      profile: PROFILE as never,
+      batchA: BATCH_A as never,
+      replace: true,
+    });
+  const first = pick(1).queued;
+  assert.ok(first);
+  writeEntry(world.store, {
+    ...first,
+    state: "stopped",
+    stop: { reason: "replaced by the pick of design 2 of round r1", at: new Date().toISOString() },
+  });
+  startedFrom(world, "bowl", "preview/r1/design-1.png");
+  assert.equal(pick(1).queued?.state, "queued");
+  assert.deepEqual(
+    readQueue(world.store)
+      .filter(({ batch: { name } }) => name.startsWith("a1-"))
+      .map(({ batch: { name }, state }) => [name, state]),
+    [
+      ["a1-bowl", "stopped"],
+      ["a1-bowl-2", "queued"],
+    ],
+  );
+});
+
 describe("what the page says of a pick that was recorded", {
   skip: findChromium() ? false : "no Chromium found: set CHROME_BIN to run the browser checks",
 }, () => {
@@ -271,11 +322,12 @@ describe("what the page says of a pick that was recorded", {
   const picksRecorded = (asset: string) => readReviews(world.store).filter((review) => review.asset === asset).length;
   const batchesOf = (asset: string) =>
     readQueue(world.store).filter(({ batch: { name } }) => name === `a1-${asset}`).length;
-  const pickFirst = async (asset: string, before = "") => {
+  const pickFirst = async (asset: string, before = "", note = "") => {
     const button = `document.querySelector('.inbox-detail [data-asset="${asset}"] [data-action="step-pick"]')`;
     await browser.open(`${base}/p/demo/review?asset=${asset}`, button);
     if (before) await browser.evaluate(before);
-    await browser.evaluate(`${button}.click()`);
+    if (note) await browser.type(note);
+    await browser.evaluate(`document.querySelector('.toasts').replaceChildren(); ${button}.click()`);
     await browser.confirm("the pick");
     await browser.until("document.querySelector('.toast')", "a message");
     await browser.until(`!document.querySelector('[data-action="step-pick"]:disabled')`, "the pick to be over");
@@ -284,7 +336,7 @@ describe("what the page says of a pick that was recorded", {
 
   before(async () => {
     world = makeWorld();
-    for (const asset of ["bell", "drum"]) assert.equal(addBatch(world, previewed(world, asset)).code, 0);
+    for (const asset of ["bell", "drum", "harp"]) assert.equal(addBatch(world, previewed(world, asset)).code, 0);
     cli(world, "run");
     writeJson(join(world.store, "_pipeline", "settings.json"), RENTALS_ON);
     ({ base, server } = await serve(world, { batch_a: BATCH_A }));
@@ -299,12 +351,28 @@ describe("what the page says of a pick that was recorded", {
   test("a pick whose batch cannot be queued is said to be recorded, and the repeat queues it", async () => {
     const queue = join(world.store, "_pipeline", "queue");
     chmodSync(queue, 0o555);
-    const said = await pickFirst("bell").finally(() => chmodSync(queue, 0o755));
+    const note = `document.querySelector('.inbox-detail [data-asset="bell"] textarea').focus()`;
+    const said = await pickFirst("bell", note, "a deeper tone").finally(() => chmodSync(queue, 0o755));
     assert.deepEqual([picksRecorded("bell"), batchesOf("bell")], [1, 0]);
     assert.match(said, /design 1 of bell is recorded, but its batch could not be queued: .*Pick it again/);
     assert.doesNotMatch(said, /Not recorded/);
-    assert.equal((await pickAt(base, "bell", 1)).status, 200);
+    assert.match(said, /note was not sent: “a deeper tone”/);
+    await sleep(LONGER_THAN_A_MESSAGE_MS);
+    await browser.evaluate(
+      "[...document.querySelectorAll('.toast button')].find((button) => /Pick it again/.test(button.textContent)).click()",
+    );
+    await browser.confirm("the pick");
+    for (let i = 0; batchesOf("bell") === 0 && i < 100; i++) await sleep(50);
     assert.deepEqual([picksRecorded("bell"), batchesOf("bell")], [1, 1]);
+  });
+
+  test("a pick after which the dashboard failed for an unknown reason may be recorded or not", async () => {
+    const pipeline = join(world.store, "_pipeline");
+    chmodSync(pipeline, 0o333);
+    const said = await pickFirst("harp").finally(() => chmodSync(pipeline, 0o755));
+    assert.equal(picksRecorded("harp"), 1);
+    assert.match(said, /harp.* It may be recorded or not/);
+    assert.doesNotMatch(said, /Not recorded/);
   });
 
   test("a pick is not called unrecorded when only the page cannot be read again", async () => {

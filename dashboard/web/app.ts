@@ -3646,6 +3646,10 @@ function toastNotRecorded(lost: number, sent: number, reason: string) {
   toastUntilClosed(`${count} ${lost === 1 ? "was" : "were"} not recorded: ${reason}. Decide again.`);
 }
 
+function toastToPickAgain(message: string, run: () => void) {
+  toast(message, "error", { label: "Pick it again", icon: "send", run }, Number.POSITIVE_INFINITY);
+}
+
 const toastNotCopied = (reason: string) =>
   toastUntilClosed(`Recorded, but not every picture was copied into the project folder: ${reason}`);
 
@@ -7161,6 +7165,7 @@ async function pickDesign(holder: HTMLElement, clicked?: HTMLElement, unanswered
   const round = clicked?.dataset.round || (holder.dataset.round ?? "");
   const query = { asset, round, design: String(design) };
   if (!(await confirmEstimate(query, `Pick design ${design} of ${asset}?`, "Pick it"))) return;
+  const pickAgain = () => void pickDesign(holder, clicked);
   void writeHeld();
   state.stepSending = key;
   onItsWay.add(key);
@@ -7195,16 +7200,21 @@ async function pickDesign(holder: HTMLElement, clicked?: HTMLElement, unanswered
       waiting?: string;
       not_copied?: string;
     };
-    if (answer.error && answer.recorded) {
-      toast(answer.error, "error");
-      return await readAfterAPick(asset);
-    }
-    if (!res.ok) throw new Error(answer.error ?? `${res.status}`);
+    if (!res.ok && !answer.error)
+      return toastToPickAgain(
+        `The dashboard failed while it recorded your pick for ${asset}. ${MAY_BE_RECORDED}`,
+        pickAgain,
+      );
+    if (!res.ok && !answer.recorded) throw new Error(answer.error);
     if (answer.not_copied) toastNotCopied(answer.not_copied);
     const written = (state.stepNotes[key] ?? "").trim();
     forgetNotes(key);
     if (written) toastUntilClosed(`A design of ${asset} was picked. Your note was not sent: “${written}”`);
-    toast(`${holder.dataset.stage} of ${asset}: design ${design} picked${answer.waiting ? `: ${answer.waiting}` : ""}`);
+    if (answer.error) toastToPickAgain(answer.error, pickAgain);
+    else
+      toast(
+        `${holder.dataset.stage} of ${asset}: design ${design} picked${answer.waiting ? `: ${answer.waiting}` : ""}`,
+      );
     await readAfterAPick(asset);
   } catch (error) {
     toast(`Not recorded: ${(error as Error).message}`, "error");

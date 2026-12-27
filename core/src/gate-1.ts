@@ -65,6 +65,11 @@ type BatchAPlace = { name: string; replaces?: QueueEntry; same?: QueueEntry; sup
 
 const STILL_DRAWS = new Set(["queued", "running", "waiting", "failed"]);
 
+const REPLACED_BY_A_PICK = "replaced by the pick of design";
+
+const isReplacedByAPick = ({ state, stop }: QueueEntry) =>
+  state === "stopped" && stop?.reason.startsWith(REPLACED_BY_A_PICK) === true;
+
 function batchAPlaceFor(store: string, base: string, asset: string, picked: string): BatchAPlace {
   const entries = readQueue(store);
   const manifest = loadManifest(store, asset);
@@ -73,7 +78,7 @@ function batchAPlaceFor(store: string, base: string, asset: string, picked: stri
   const started = pins.some((sha256) => stagesFedBy(manifest, sha256).length > 0);
   const ownsIt = newest?.batch.assets.length === 1;
   if (newest && ownsIt && !started) return { name: newest.batch.name, replaces: newest };
-  if (newest && pins.includes(picked)) return { name: newest.batch.name, same: newest };
+  if (newest && pins.includes(picked) && !isReplacedByAPick(newest)) return { name: newest.batch.name, same: newest };
   const supersedes = newest && ownsIt && STILL_DRAWS.has(newest.state) ? { supersedes: newest } : {};
   const taken = new Set(entries.map((entry) => entry.batch.name));
   for (let n = 1; ; n += 1) {
@@ -219,7 +224,7 @@ export function pickDesign(store: string, request: DesignPick): Picked {
       writeEntry(store, {
         ...supersedes,
         state: "stopped",
-        stop: { reason: `replaced by the pick of design ${design} of round ${round}`, at: new Date().toISOString() },
+        stop: { reason: `${REPLACED_BY_A_PICK} ${design} of round ${round}`, at: new Date().toISOString() },
       });
     if (!earlier) return addToQueue(store, batch, "batch A");
     const entry: QueueEntry = { version: 2, state: "queued", added_at: new Date().toISOString(), batch };
