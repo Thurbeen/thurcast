@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { after, before, describe, test } from "node:test";
 import { pickDesign } from "../../core/src/gate-1.ts";
+import { runnerLockName, tryLock } from "../../core/src/runner/lock.ts";
 import { readQueue, writeEntry } from "../../core/src/runner/queue.ts";
 import { recordReview } from "../../core/src/runner/reviews.ts";
 import { readReviews } from "../../core/src/runner/review-log.ts";
@@ -341,7 +342,8 @@ describe("what the page says of a pick that was recorded", {
 
   before(async () => {
     world = makeWorld();
-    for (const asset of ["bell", "drum", "harp"]) assert.equal(addBatch(world, previewed(world, asset)).code, 0);
+    for (const asset of ["bell", "drum", "harp", "gong"])
+      assert.equal(addBatch(world, previewed(world, asset)).code, 0);
     cli(world, "run");
     writeJson(join(world.store, "_pipeline", "settings.json"), RENTALS_ON);
     ({ base, server } = await serve(world, { batch_a: BATCH_A }));
@@ -375,18 +377,43 @@ describe("what the page says of a pick that was recorded", {
       ${again}.click();
     }`);
     await browser.until(
-      `${again} && /was not sent: offline/.test(document.querySelector('.toasts').textContent)`,
-      "the button to come back when the dashboard is away",
+      `!${again}.disabled && /was not sent: offline/.test(document.querySelector('.toasts').textContent)`,
+      "the button to be ready when the dashboard is away",
     );
     await browser.evaluate(`${again}.click()`);
     await browser.until("document.querySelector('dialog[open]')", "the question");
     await browser.evaluate("document.querySelector('dialog[open]').close()");
-    await browser.until(again, "the button to come back after Cancel");
+    await browser.until(`!${again}.disabled`, "the button to be ready after Cancel");
     assert.deepEqual([picksRecorded("bell"), batchesOf("bell")], [1, 0]);
     await browser.evaluate(`${again}.click()`);
     await browser.confirm("the pick");
-    for (let i = 0; batchesOf("bell") === 0 && i < 100; i++) await sleep(50);
+    await browser.until(`!${again}`, "the offer to go once the pick is through");
     assert.deepEqual([picksRecorded("bell"), batchesOf("bell")], [1, 1]);
+  });
+
+  test("a repeat that is refused is not called unrecorded, and the offer stays until it is closed", async () => {
+    const queue = join(world.store, "_pipeline", "queue");
+    chmodSync(queue, 0o555);
+    await pickFirst("gong").finally(() => chmodSync(queue, 0o755));
+    assert.equal((await pickAt(base, "gong", 2)).status, 200);
+    const toastButton = (label: string) =>
+      `[...document.querySelectorAll('.toast')].filter((toast) => /of gong is recorded/.test(toast.textContent)).flatMap((toast) => [...toast.querySelectorAll("button")]).find((button) => button.textContent.includes("${label}"))`;
+    const runner = await tryLock(runnerLockName(world.store), "a runner");
+    assert.ok("release" in runner);
+    try {
+      await browser.evaluate(`${toastButton("Pick it again")}.click()`);
+      await browser.confirm("the pick");
+      await browser.until("/a runner is working/.test(document.querySelector('.toasts').textContent)", "the refusal");
+    } finally {
+      await runner.release();
+    }
+    assert.doesNotMatch(
+      await browser.evaluate<string>("document.querySelector('.toasts').textContent"),
+      /Not recorded/,
+    );
+    await browser.until(`${toastButton("Pick it again")}?.disabled === false`, "the offer to stay");
+    await browser.evaluate(`${toastButton("Close")}.click()`);
+    assert.equal(await browser.evaluate(`Boolean(${toastButton("Pick it again")})`), false);
   });
 
   test("a pick after which the dashboard failed for an unknown reason may be recorded or not", async () => {
