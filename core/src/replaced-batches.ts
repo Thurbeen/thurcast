@@ -265,7 +265,10 @@ export function judgeBatches({ assets }: { assets: AssetRuns[] }, store: string,
     if (!isJudged) continue;
     const batchTried = lastTried(runsOfBatch.flatMap((run) => stagesOf(run).filter((step) => !isAccepted(run, step))));
     const isStopped = runsOfBatch.some((run) => run.stop !== undefined || run.state === "stopped");
-    const waitsForItsRelease = ({ state, cut_short }: Step) => state === "stopped" && !cut_short && !isStopped;
+    const waitsForARelease = (run: Run, { state, cut_short, needs = [] }: Step): boolean =>
+      !isStopped &&
+      ((state === "stopped" && !cut_short) ||
+        stagesOf(run).some((step) => needs.includes(step.stage) && waitsForARelease(run, step)));
     const jobs = assets.flatMap((asset) =>
       asset.runs
         .filter((run) => run.batch === batch)
@@ -288,7 +291,7 @@ export function judgeBatches({ assets }: { assets: AssetRuns[] }, store: string,
               const isMadeOnceMore =
                 job.outcome === "made" &&
                 counts &&
-                !waitsForItsRelease(job.missing) &&
+                !waitsForARelease(run, job.missing) &&
                 !known.hasAResultToCollect?.(...step);
               return { ...job, counts, isMadeOnceMore };
             }),

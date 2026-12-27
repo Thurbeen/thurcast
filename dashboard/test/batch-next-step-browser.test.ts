@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
 import { readWaits } from "../../core/src/rental/waiting.ts";
@@ -19,6 +19,7 @@ import {
   cli,
   cliStart,
   leaveARunningJob,
+  readManifestJson,
   stage,
   started,
   tempDir,
@@ -263,6 +264,8 @@ test("a batch cut short says why also while another run works", { skip }, async 
   const first = cliStart(world, "run");
   await open();
   await browser.until(`${ROW}.dataset.standing === "running"`, "the rented step to run");
+  const isRunning = () => readManifestJson(world, "anvil").rounds.r1?.stages.shape?.state === "running";
+  await until(() => existsSync(join(world.store, "anvil", "manifest.json")) && isRunning(), "the job to run");
   first.child.kill("SIGKILL");
   await first.exited;
   assert.equal(cli(world, "rentals", "watchdog").code, 0);
