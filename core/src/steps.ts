@@ -56,7 +56,8 @@ import { readingManifestsOnce } from "./store.ts";
 import { type Work, workOf } from "./same-work.ts";
 import { gatesOf } from "./asked-steps.ts";
 import { NO_PICTURES, picturesOfAsset } from "./current-picture.ts";
-import { lastReleases } from "./runner/hold.ts";
+import { type AskedAgain, askedAgainByARelease } from "./asked-again.ts";
+import { releasedBatches } from "./runner/hold.ts";
 import { type MaybeMade, maybeMadeOf } from "./maybe-made.ts";
 import { stepsARunWouldStart } from "./would-start.ts";
 import { judgeBatches, type Successor, successorsOf } from "./replaced-batches.ts";
@@ -232,7 +233,7 @@ type Context = {
   findings: ReturnType<typeof readFindings>["findings"];
   notes: Map<StageRecord, string | undefined>;
   asksRedo: (plan: StagePlan) => boolean;
-  wasReleasedOnlyByAnother: (plan: StagePlan, jobKey: string) => boolean;
+  isAskedAgain: (batch: string, jobKey: string) => ReturnType<AskedAgain>;
   store: string;
   rentals: RentalInstance[];
   ahead: Map<string, number>;
@@ -429,8 +430,8 @@ function stageStep(plan: StagePlan, plans: StagePlan[], worker: string, context:
     const progress = jobKey ? readProgress(context.store, jobKey) : undefined;
     return { ...base, ...empty, ...known, state: "running", detail: "running", ...(progress ? { progress } : {}) };
   }
-  const isAskedForAnew =
-    previous && !cutShort && !(previous.state === "queued" && context.wasReleasedOnlyByAnother(plan, previous.job_key));
+  const asked = context.isAskedAgain(plan.batch.name, previous?.job_key ?? plan.key);
+  const isAskedForAnew = previous ? !cutShort && (previous.state !== "queued" || asked !== false) : asked === true;
   const ahead = context.ahead.get(plan.key);
   return {
     ...base,
@@ -672,8 +673,16 @@ function readSteps(
   const queuedAt = new Map(entries.map(({ batch, added_at }) => [batch.name, added_at]));
   const eventsSinceQueued = events.filter(({ data, at }) => at >= (queuedAt.get(String(data.batch)) ?? ""));
   const eventsOf = eventsByJob(events);
-  const releasesOfAnyEntry = lastReleases(events);
-  const releases = lastReleases(eventsSinceQueued);
+  const released = releasedBatches(eventsSinceQueued);
+  const jobKeysOf = new Map(
+    [...allPlans].map(([{ batch }, plans]) => [
+      batch.name,
+      new Set(
+        plans.flatMap((plan) => (plan.kind === "runnable" ? [plan.key, plan.previous?.job_key ?? plan.key] : [])),
+      ),
+    ]),
+  );
+  const askedAgain = askedAgainByARelease(events, jobKeysOf);
   const tries = lastTries(eventsSinceQueued);
   const context: Context = {
     store,
@@ -686,13 +695,7 @@ function readSteps(
         const decision = record?.run?.batch === batch.name ? decisions.get(record) : undefined;
         return decision?.state === "redo" && !decision.answeredBy;
       }),
-    wasReleasedOnlyByAnother: ({ batch, asset, stage }, jobKey) => {
-      const stop = eventsOf(jobKey).findLast(({ type }) => type === "thurcast.stage.stopped");
-      const stopped = String(stop?.data.batch);
-      if (!stop || stopped === batch.name || (releasesOfAnyEntry.get(stopped) ?? "") < stop.at) return false;
-      const ownTry = tries.get(JSON.stringify([batch.name, asset, stage]))?.at ?? "";
-      return (releases.get(batch.name) ?? "") <= ownTry;
-    },
+    isAskedAgain: (batch, jobKey) => askedAgain(batch, jobKey, queuedAt.get(batch) ?? ""),
     notes: new Map([...decisions].map(([record, decision]) => [record, decision.note])),
     rentals: rentals.instances,
     alive: { runnerWorks: !byItsRunner && runnerWorked(), machines: rentals.instances, now },
@@ -793,7 +796,7 @@ function readSteps(
         return NO_PICTURES;
       }
     },
-    wasReleased: (batch) => releases.has(batch),
+    wasReleased: (batch) => released.has(batch),
     wouldStart: (batch, asset, stage) => starts.get(JSON.stringify([batch, asset]))?.has(stage) ?? false,
     wasRefusedAMachine: (batch, stage) => refusedAMachine.has(JSON.stringify([batch, stage])),
     queuedAt: (batch) => queuedAt.get(batch),

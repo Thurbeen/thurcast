@@ -28,6 +28,7 @@ export type Judged = {
   takesTheCurrent?: boolean;
   isLost?: boolean;
   isOfferedInAnyCase?: true;
+  isMadeOnceMore?: boolean;
 };
 export type Successor = FinishedBy & { maybe_by?: string[] };
 export type Known = {
@@ -279,11 +280,12 @@ export function judgeBatches({ assets }: { assets: AssetRuns[] }, store: string,
                 heldBy?.find((maker) => asset.runs.includes(maker)),
               ),
             )
-            .map((job) => ({
-              ...job,
-              counts:
-                isARedoAskedForSince(job.missing) || (known.wouldStart?.(batch, asset.id, job.missing.stage) ?? true),
-            })),
+            .map((job) => {
+              const step = [batch, asset.id, job.missing.stage] as const;
+              const counts = isARedoAskedForSince(job.missing) || (known.wouldStart?.(...step) ?? true);
+              const isMadeOnceMore = job.outcome === "made" && counts && !known.hasAResultToCollect?.(...step);
+              return { ...job, counts, isMadeOnceMore };
+            }),
         ),
     );
     const left = jobs.filter(({ counts }) => counts);

@@ -29,5 +29,7 @@ export const recordRelease = (store: string, batch: string) =>
     data: { batch },
   });
 
-export const lastReleases = (events: Pick<RecordedEvent, "type" | "subject" | "at">[]): Map<string, string> =>
-  new Map(events.flatMap(({ type, subject, at }) => (type === RELEASED ? [[subject, at] as const] : [])));
+export const isARelease = (type: string) => type === RELEASED;
+
+export const releasedBatches = (events: Pick<RecordedEvent, "type" | "subject">[]): Set<string> =>
+  new Set(events.flatMap(({ type, subject }) => (isARelease(type) ? [subject] : [])));

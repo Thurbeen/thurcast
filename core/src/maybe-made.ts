@@ -71,7 +71,7 @@ export function maybeMadeOf({ successors, judged }: LaterWorkFound, planOf: Plan
       if (redone_by || replaced_by) return [];
       const runsWhole = !maybe_by;
       const unsure = jobs.flatMap((job) =>
-        job.later && (job.outcome !== "made" || runsWhole)
+        job.later && (job.outcome !== "made" || (runsWhole && job.isMadeOnceMore))
           ? [
               {
                 asset: job.asset,
@@ -87,7 +87,8 @@ export function maybeMadeOf({ successors, judged }: LaterWorkFound, planOf: Plan
       const alike = Map.groupBy(unsure, ({ by, missing, isMade, differs }) =>
         JSON.stringify([by, missing, isMade, differs]),
       );
-      const said = [...alike.values()].flatMap((same) => {
+      const doubtsFirst = [...alike.values()].toSorted(([a], [b]) => Number(a?.isMade) - Number(b?.isMade));
+      const said = doubtsFirst.flatMap((same) => {
         const [first] = same;
         if (!first) return [];
         const assets = namedAssets(same.map(({ asset }) => asset));

@@ -939,6 +939,85 @@ describe("each later result and each missing job is judged by itself", () => {
     refusesOld(world, /all it has left to run was made by newer/);
   });
 
+  const queueShared = (world: World, ...names: string[]) => {
+    for (const name of names) queue(world, name, ["lantern"], [held(world, "sculpt")]);
+  };
+  const makeNewer = (world: World) => {
+    letTheHeldRun(world);
+    make(world, "newer", ["lantern"], [made("sculpt")]);
+  };
+
+  test("a job stopped through one batch and released through another is asked for by the released one only", async () => {
+    const world = makeWorld();
+    queueShared(world, "stopped", "old", "released");
+    assert.equal(cli(world, "stop", "--batch", "released", "--reason", "not yet").code, 0);
+    await killDuring(world, "old");
+    makeNewer(world);
+    assert.equal(cli(world, "stop", "--batch", "stopped", "--reason", "not yet").code, 0);
+    assert.equal(cli(world, "resume", "--batch", "released").code, 0);
+    refusesOld(world, /all it has left to run was made by newer/);
+    assert.ok(isOffered(world, "released"));
+  });
+
+  test("a release from before the job was ever stopped does not ask for it", async () => {
+    const world = makeWorld();
+    queueShared(world, "shares-it", "old");
+    stopAndResume(world, "old");
+    await killDuring(world, "shares-it");
+    makeNewer(world);
+    stopAndResume(world, "shares-it");
+    refusesOld(world, /all it has left to run was made by newer/);
+  });
+
+  test("an own release that a new try used up does not ask again, whichever record the plan finds", async () => {
+    const world = makeWorld();
+    queueShared(world, "shares-it", "old");
+    await killDuring(world, "shares-it");
+    stopAndResume(world, "old");
+    await killDuring(world, "old");
+    makeNewer(world);
+    refusesOld(world, /all it has left to run was made by newer/);
+  });
+
+  test("the text names no job as made once more whose check did not pass, since no run starts it", () => {
+    const world = makeWorld();
+    make(world, "old", ["anvil", "lantern"], [made("sculpt")]);
+    for (const asset of ["anvil", "lantern"]) {
+      const path = join(world.store, asset, "manifest.json");
+      const manifest = JSON.parse(readFileSync(path, "utf8"));
+      const checks = [{ name: "faces", value: 9, limit: 5, passed: false, message: "too many faces" }];
+      Object.assign(manifest.rounds.old.stages.sculpt, { state: "produced", checks });
+      writeFileSync(path, JSON.stringify(manifest));
+    }
+    make(world, "newer", ["anvil"], [stage("sculpt", { params: { files: ["d.glb"] } })]);
+    assert.equal(saidAbout(world, "old"), "");
+  });
+
+  test("the text names no job as made once more whose result only waits to be collected", async () => {
+    const world = makeWorld();
+    const own = (id: string, params: object) => ({ id, kind: "prop", params: { sculpt: params } });
+    const assets = [own("anvil", { fail: "no luck" }), own("lantern", { hold_until_file: heldUntil(world) })];
+    queue(world, "old", assets as Assets, [stage("sculpt", { params: { files: ["a.glb"] } })]);
+    const runner = cliStart(world, "run", "--batch", "old");
+    await until(() => started(world).length === 2, "the second job to start");
+    runner.child.kill("SIGKILL");
+    await runner.exited;
+    letTheHeldRun(world);
+    await until(() => workerNotes(world).at(-1)?.event === "end", "the worker to end");
+    make(world, "newer", ["lantern"], [made("sculpt")]);
+    assert.ok(isOffered(world, "old"));
+    assert.equal(saidAbout(world, "old"), "");
+  });
+
+  test("the text names a job in doubt before the jobs that are surely made once more", () => {
+    const world = makeWorld();
+    const assets = ["a1", "a2", "a3", "a4", "a5", "a6"];
+    make(world, "old", assets, [failsAlways("sculpt", 1)]);
+    for (const asset of ["a1", "a2", "a3", "a4"]) make(world, `makes-${asset}`, [asset], [made("sculpt")]);
+    make(world, "unsure", ["a5"], [made("hull")]);
+    assert.match(saidAbout(world, "old"), /^hull of unsure made a model of a5 later\. It may be/);
+  });
+
   test("a released batch that runs whole names the later models of the jobs that it makes once more", async () => {
     const world = makeWorld();
     queue(world, "old", ["anvil", "lantern", "scout"], [held(world, "sculpt")]);
