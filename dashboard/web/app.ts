@@ -3646,10 +3646,6 @@ function toastNotRecorded(lost: number, sent: number, reason: string) {
   toastUntilClosed(`${count} ${lost === 1 ? "was" : "were"} not recorded: ${reason}. Decide again.`);
 }
 
-function toastToPickAgain(message: string, run: () => void) {
-  toast(message, "error", { label: "Pick it again", icon: "send", run }, Number.POSITIVE_INFINITY);
-}
-
 const toastNotCopied = (reason: string) =>
   toastUntilClosed(`Recorded, but not every picture was copied into the project folder: ${reason}`);
 
@@ -7158,14 +7154,37 @@ function forgetNotes(key: string) {
   delete state.stepTries[key];
 }
 
-async function pickDesign(holder: HTMLElement, clicked?: HTMLElement, unanswered: () => void = () => undefined) {
+async function isPickConfirmed(asset: string, round: string, design: number): Promise<boolean> {
+  try {
+    return await confirmEstimate(
+      { asset, round, design: String(design) },
+      `Pick design ${design} of ${asset}?`,
+      "Pick it",
+    );
+  } catch (error) {
+    toast(`Your pick for ${asset} was not sent: ${(error as Error).message}`, "error");
+    return false;
+  }
+}
+
+function offerToPickAgain(message: string, holder: HTMLElement, clicked?: HTMLElement) {
+  const run = async () => {
+    const isSent = await pickDesign(holder, clicked);
+    if (!isSent) offerToPickAgain(message, holder, clicked);
+  };
+  toast(message, "error", { label: "Pick it again", icon: "send", run: () => void run() }, Number.POSITIVE_INFINITY);
+}
+
+async function pickDesign(
+  holder: HTMLElement,
+  clicked?: HTMLElement,
+  unanswered: () => void = () => undefined,
+): Promise<boolean> {
   const key = holder.dataset.step ?? "";
   const asset = holder.dataset.asset ?? "";
   const design = Number(clicked?.dataset.design);
   const round = clicked?.dataset.round || (holder.dataset.round ?? "");
-  const query = { asset, round, design: String(design) };
-  if (!(await confirmEstimate(query, `Pick design ${design} of ${asset}?`, "Pick it"))) return;
-  const pickAgain = () => void pickDesign(holder, clicked);
+  if (!(await isPickConfirmed(asset, round, design))) return false;
   void writeHeld();
   state.stepSending = key;
   onItsWay.add(key);
@@ -7200,17 +7219,20 @@ async function pickDesign(holder: HTMLElement, clicked?: HTMLElement, unanswered
       waiting?: string;
       not_copied?: string;
     };
-    if (!res.ok && !answer.error)
-      return toastToPickAgain(
+    if (!res.ok && !answer.error) {
+      offerToPickAgain(
         `The dashboard failed while it recorded your pick for ${asset}. ${MAY_BE_RECORDED}`,
-        pickAgain,
+        holder,
+        clicked,
       );
+      return true;
+    }
     if (!res.ok && !answer.recorded) throw new Error(answer.error);
     if (answer.not_copied) toastNotCopied(answer.not_copied);
     const written = (state.stepNotes[key] ?? "").trim();
     forgetNotes(key);
     if (written) toastUntilClosed(`A design of ${asset} was picked. Your note was not sent: “${written}”`);
-    if (answer.error) toastToPickAgain(answer.error, pickAgain);
+    if (answer.error) offerToPickAgain(answer.error, holder, clicked);
     else
       toast(
         `${holder.dataset.stage} of ${asset}: design ${design} picked${answer.waiting ? `: ${answer.waiting}` : ""}`,
@@ -7223,6 +7245,7 @@ async function pickDesign(holder: HTMLElement, clicked?: HTMLElement, unanswered
     onItsWay.delete(key);
     render();
   }
+  return true;
 }
 
 async function readAfterAPick(asset: string) {

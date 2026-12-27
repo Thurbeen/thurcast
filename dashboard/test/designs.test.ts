@@ -277,7 +277,7 @@ describe("gate 1 on the dashboard", () => {
   });
 });
 
-test("a pick that goes back to a design whose batch another pick stopped queues that design again", () => {
+function pickedAgainAfterAStop(reason: string) {
   const world = makeWorld();
   assert.equal(addBatch(world, previewed(world, "bowl")).code, 0);
   cli(world, "run");
@@ -297,19 +297,24 @@ test("a pick that goes back to a design whose batch another pick stopped queues 
   writeEntry(world.store, {
     ...first,
     state: "stopped",
-    stop: { reason: "replaced by the pick of design 2 of round r1", at: new Date().toISOString() },
+    stop: { reason, at: new Date().toISOString() },
   });
   startedFrom(world, "bowl", "preview/r1/design-1.png");
-  assert.equal(pick(1).queued?.state, "queued");
-  assert.deepEqual(
-    readQueue(world.store)
-      .filter(({ batch: { name } }) => name.startsWith("a1-"))
-      .map(({ batch: { name }, state }) => [name, state]),
-    [
-      ["a1-bowl", "stopped"],
-      ["a1-bowl-2", "queued"],
-    ],
-  );
+  pick(1);
+  return readQueue(world.store)
+    .filter(({ batch: { name } }) => name.startsWith("a1-"))
+    .map(({ batch: { name }, state }) => [name, state]);
+}
+
+test("a pick that goes back to a design whose batch another pick stopped queues that design again", () => {
+  assert.deepEqual(pickedAgainAfterAStop("replaced by the pick of design 2 of round r1"), [
+    ["a1-bowl", "stopped"],
+    ["a1-bowl-2", "queued"],
+  ]);
+});
+
+test("a pick of a design whose batch a person stopped leaves that batch stopped and queues no other", () => {
+  assert.deepEqual(pickedAgainAfterAStop("the handle needs a second look"), [["a1-bowl", "stopped"]]);
 });
 
 describe("what the page says of a pick that was recorded", {
@@ -358,9 +363,27 @@ describe("what the page says of a pick that was recorded", {
     assert.doesNotMatch(said, /Not recorded/);
     assert.match(said, /note was not sent: “a deeper tone”/);
     await sleep(LONGER_THAN_A_MESSAGE_MS);
-    await browser.evaluate(
-      "[...document.querySelectorAll('.toast button')].find((button) => /Pick it again/.test(button.textContent)).click()",
+    const again =
+      "[...document.querySelectorAll('.toast button')].find((button) => /Pick it again/.test(button.textContent))";
+    await browser.evaluate(`{
+      const real = window.fetch;
+      window.fetch = (url, options) => {
+        if (!String(url).includes("/api/estimate")) return real(url, options);
+        window.fetch = real;
+        return Promise.reject(new TypeError("offline"));
+      };
+      ${again}.click();
+    }`);
+    await browser.until(
+      `${again} && /was not sent: offline/.test(document.querySelector('.toasts').textContent)`,
+      "the button to come back when the dashboard is away",
     );
+    await browser.evaluate(`${again}.click()`);
+    await browser.until("document.querySelector('dialog[open]')", "the question");
+    await browser.evaluate("document.querySelector('dialog[open]').close()");
+    await browser.until(again, "the button to come back after Cancel");
+    assert.deepEqual([picksRecorded("bell"), batchesOf("bell")], [1, 0]);
+    await browser.evaluate(`${again}.click()`);
     await browser.confirm("the pick");
     for (let i = 0; batchesOf("bell") === 0 && i < 100; i++) await sleep(50);
     assert.deepEqual([picksRecorded("bell"), batchesOf("bell")], [1, 1]);
