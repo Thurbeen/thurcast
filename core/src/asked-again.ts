@@ -6,14 +6,17 @@ export type AskedAgain = (batch: string, jobKey: string, since: string) => boole
 
 export function askedAgainByARelease(
   events: Pick<RecordedEvent, "type" | "subject" | "data" | "at">[],
-  jobKeysOf: ReadonlyMap<string, ReadonlySet<string>>,
+  jobKeysShownNow: ReadonlyMap<string, ReadonlySet<string>>,
 ): AskedAgain {
   const jobs = new Map<string, JobAsked>();
+  const freedBy = ({ subject, data }: Pick<RecordedEvent, "subject" | "data">): string[] =>
+    Array.isArray(data.freed_job_keys)
+      ? data.freed_job_keys.map(String)
+      : [...(jobKeysShownNow.get(subject) ?? [])].filter((jobKey) => jobs.get(jobKey)?.isStopped);
   for (const { type, subject, data, at } of events) {
     if (isARelease(type)) {
-      for (const jobKey of jobKeysOf.get(subject) ?? [])
-        if (jobs.get(jobKey)?.isStopped)
-          jobs.set(jobKey, { isStopped: false, wasEverReleased: true, askedBy: { batch: subject, at } });
+      for (const jobKey of freedBy({ subject, data }))
+        jobs.set(jobKey, { isStopped: false, wasEverReleased: true, askedBy: { batch: subject, at } });
     } else if (type.startsWith("thurcast.stage.")) {
       const jobKey = String(data.job_key);
       const wasEverReleased = jobs.get(jobKey)?.wasEverReleased ?? false;

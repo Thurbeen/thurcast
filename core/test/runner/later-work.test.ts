@@ -7,6 +7,7 @@ import { keepVersion } from "../../src/current-version.ts";
 import { loadManifest } from "../../src/runner/plan.ts";
 import { versionsOf } from "../../src/versions.ts";
 import { goOn } from "../../src/waiting-pictures.ts";
+import { recordReview } from "../../src/runner/reviews.ts";
 import { stepsReport } from "../../src/steps.ts";
 import {
   creations,
@@ -977,6 +978,85 @@ describe("each later result and each missing job is judged by itself", () => {
     await killDuring(world, "old");
     makeNewer(world);
     refusesOld(world, /all it has left to run was made by newer/);
+  });
+
+  test("a release asks for the job that it freed, also when an adapter that was kept since changed its key", async () => {
+    const world = makeWorld();
+    const metrics = {
+      verdict: "keep: near-copy views 3 -> 1",
+      evaluation: { near_copy_views: { baseline: 3, candidate: 1 } },
+      settings: { seed: 5 },
+      dataset: { files: [{ path: "pairs/crate-left.png", sha256: "a".repeat(64), held_out: true }] },
+    };
+    const training = [stage("turn-lora", { params: { files: ["adapter.safetensors"], metrics } })];
+    const { assets: _, round: _round, ...template } = batch(world, "adapters-turn", [], training);
+    const path = join(world.store, "..", "turn.json");
+    writeFileSync(path, JSON.stringify(template));
+    assert.equal(cli(world, "adapters", "init", "turn", path, "--every", "1").code, 0);
+    const views = { files: ["a.glb"], adapter: "turn", hold_until_file: heldUntil(world) };
+    queue(world, "old", ["lantern"], [stage("views", { params: views })]);
+    await killDuring(world, "old");
+    stopAndResume(world, "old");
+    await killDuring(world, "old");
+    make(world, "picture", ["cup"], [stage("concept", { gate: "owner" })]);
+    const approval = {
+      asset: "cup",
+      round: "picture",
+      stage: "concept",
+      decision: "approved",
+      comment: "",
+      by: "owner",
+    };
+    recordReview(world.store, approval as Parameters<typeof recordReview>[1]);
+    letTheHeldRun(world);
+    assert.equal(run(world, "adapters-turn-1").code, 0);
+    make(world, "newer", ["lantern"], [made("views")]);
+    assert.ok(!isOffered(world, "old"));
+    stopAndResume(world, "old");
+    assert.ok(isOffered(world, "old"));
+  });
+
+  test("every release records the jobs that it freed, an empty list when it freed none", async () => {
+    const world = makeWorld();
+    const release = () => {
+      const lines = readFileSync(join(world.store, "_pipeline", "events.jsonl"), "utf8")
+        .trim()
+        .split("\n");
+      return lines.map((line) => JSON.parse(line)).findLast(({ type }) => type === "thurcast.batch.released").data;
+    };
+    queue(world, "old", ["lantern"], [held(world, "sculpt")]);
+    stopAndResume(world, "old");
+    assert.deepEqual(release(), { batch: "old", freed_job_keys: [] });
+    await killDuring(world, "old");
+    stopAndResume(world, "old");
+    const { job_key } = readManifestJson(world, "lantern").rounds.old?.stages.sculpt ?? {};
+    assert.deepEqual(release(), { batch: "old", freed_job_keys: [job_key] });
+  });
+
+  test("a released batch that is queued again with other inputs does not leave its request to another batch", async () => {
+    const world = makeWorld();
+    draw(world);
+    approveSeed(world, 1, [held(world, "shape")]);
+    const entry = readFileSync(join(world.store, "_pipeline", "queue", "b-lantern.json"), "utf8");
+    const twin = { ...JSON.parse(entry).batch, name: "old", round: "old" };
+    assert.equal(addBatch(world, twin).code, 0);
+    await killDuring(world, "old");
+    await killDuring(world, "b-lantern");
+    stopAndResume(world, "b-lantern");
+    letTheHeldRun(world);
+    make(world, "newer", ["lantern"], [made("shape")]);
+    approveSeed(world, 2, [held(world, "shape")]);
+    refusesOld(world, /all it has left to run was made by newer/);
+  });
+
+  test("the text about a batch in doubt does not say that it makes a job once more", () => {
+    const world = makeWorld();
+    make(world, "old", ["anvil", "lantern"], [failsAlways("sculpt", 1)]);
+    make(world, "newer", ["anvil"], [made("sculpt")]);
+    make(world, "unsure", ["lantern"], [made("hull")]);
+    refusesOld(world, /may have made/);
+    assert.match(saidAbout(world, "old"), /^hull of unsure made a model of lantern later/);
+    assert.doesNotMatch(saidAbout(world, "old"), /once more/);
   });
 
   test("the text names no job as made once more whose check did not pass, since no run starts it", () => {

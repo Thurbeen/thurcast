@@ -19,7 +19,10 @@ function* ordersOf(length: number, before: Happened[] = []): Generator<Happened[
   if (before.length < length) for (const next of HAPPENINGS) yield* ordersOf(length, [...before, next]);
 }
 
-function eventsOf(order: Happened[]): Event[] {
+type Writes = "old entries" | "new entries" | "old, then new entries";
+const WAYS_TO_WRITE: Writes[] = ["old entries", "new entries", "old, then new entries"];
+
+function eventsOf(order: Happened[], writes: Writes = "old entries"): Event[] {
   return order.flatMap(({ kind, batch }, place): Event[] => {
     const at = timeOf(place + 1);
     const stage = (state: string) => ({
@@ -29,7 +32,11 @@ function eventsOf(order: Happened[]): Event[] {
       at,
     });
     if (kind === "stop") return [stage("stopped")];
-    if (kind === "release") return [{ type: "thurcast.batch.released", subject: batch, data: { batch }, at }];
+    if (kind === "release") {
+      const isNew = writes === "new entries" || (writes === "old, then new entries" && place >= order.length / 2);
+      const freed = isNew ? { freed_job_keys: freesTheJob(order, place) ? [JOB] : [] } : {};
+      return [{ type: "thurcast.batch.released", subject: batch, data: { batch, ...freed }, at }];
+    }
     if (kind === "killed") return [stage("running")];
     return kind === "failed" ? [stage("running"), stage("failed")] : [];
   });
@@ -64,10 +71,12 @@ test("who asked for a shared job again is what the words of the rule say, in eve
   let orders = 0;
   for (const order of ordersOf(LONGEST)) {
     orders += 1;
-    const events = eventsOf(order);
-    for (const batch of BATCHES)
-      if (isAsked(batch, order, events) !== isAskedByTheWords(batch, order))
-        assert.fail(`${batch}: ${JSON.stringify(order)}`);
+    for (const writes of order.some(({ kind }) => kind === "release") ? WAYS_TO_WRITE : WAYS_TO_WRITE.slice(0, 1)) {
+      const events = eventsOf(order, writes);
+      for (const batch of BATCHES)
+        if (isAsked(batch, order, events) !== isAskedByTheWords(batch, order))
+          assert.fail(`${batch}, ${writes}: ${JSON.stringify(order)}`);
+    }
   }
   assert.equal(orders, 1 + 15 + 15 ** 2 + 15 ** 3 + 15 ** 4 + 15 ** 5);
 });
@@ -96,6 +105,31 @@ test("a journal that does not show who released the job says so for every batch"
         )
           assert.fail(`${batch} without ${lost}: ${JSON.stringify(order)}`);
   }
+});
+
+test("new entries give the same answer when no batch shows the job any more", () => {
+  for (const order of ordersOf(LONGEST - 1)) {
+    const asked = askedAgainByARelease(eventsOf(order, "new entries"), new Map());
+    for (const batch of BATCHES)
+      if (asked(batch, JOB, queuedAt(batch, order)) !== isAskedByTheWords(batch, order))
+        assert.fail(`${batch}: ${JSON.stringify(order)}`);
+  }
+});
+
+test("a release that freed no job is not read as an old entry", () => {
+  const stopped = eventsOf([{ kind: "stop", batch: "a" }]);
+  const release = (data: object) => ({
+    type: "thurcast.batch.released",
+    subject: "b",
+    data: { batch: "b", ...data },
+    at: timeOf(9),
+  });
+  const answers = (data: object) => {
+    const asked = askedAgainByARelease([...stopped, release(data)], showsTheJob);
+    return BATCHES.map((batch) => asked(batch, JOB, ""));
+  };
+  assert.deepEqual(answers({}), [false, true, false]);
+  assert.deepEqual(answers({ freed_job_keys: [] }), ["not recorded", "not recorded", "not recorded"]);
 });
 
 test("a release of a batch that does not show the job asks for nothing", () => {

@@ -98,16 +98,16 @@ function releaseBesideARun(store: string, name: string): StoppedJob[] {
   const entry = entryOf(store, name);
   if (entry.state !== "stopped" || jobsIn(store, entry, "stopped").jobs.length > 0)
     throw new Refusal(`a run is working on this store: release batch ${name} when it ends`);
-  letStart(store, entry);
+  letStart(store, entry, []);
   return [];
 }
 
-function letStart(store: string, entry: QueueEntry) {
+function letStart(store: string, entry: QueueEntry, freedJobKeys: string[]) {
   if (entry.stop?.reason === stoppedAfter(entry.batch)) delete entry.batch.stop_after;
   entry.state = "waiting";
   delete entry.stop;
   writeEntry(store, entry);
-  recordRelease(store, entry.batch.name);
+  recordRelease(store, entry.batch.name, freedJobKeys);
 }
 
 export async function resumeBatch(store: string, name: string): Promise<StoppedJob[]> {
@@ -127,7 +127,7 @@ export async function resumeBatch(store: string, name: string): Promise<StoppedJ
       delete job.previous.stop;
     }
     save();
-    letStart(store, entry);
+    letStart(store, entry, [...new Set(jobs.flatMap((job) => [job.previous.job_key, job.key]))]);
     return jobs.map((job) => ({ asset: job.asset, stage: job.stage, round: job.round, job_key: job.key }));
   });
 }

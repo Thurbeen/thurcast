@@ -674,7 +674,7 @@ function readSteps(
   const eventsSinceQueued = events.filter(({ data, at }) => at >= (queuedAt.get(String(data.batch)) ?? ""));
   const eventsOf = eventsByJob(events);
   const released = releasedBatches(eventsSinceQueued);
-  const jobKeysOf = new Map(
+  const jobKeysShownNow = new Map(
     [...allPlans].map(([{ batch }, plans]) => [
       batch.name,
       new Set(
@@ -682,7 +682,7 @@ function readSteps(
       ),
     ]),
   );
-  const askedAgain = askedAgainByARelease(events, jobKeysOf);
+  const askedAgain = askedAgainByARelease(events, jobKeysShownNow);
   const tries = lastTries(eventsSinceQueued);
   const context: Context = {
     store,
