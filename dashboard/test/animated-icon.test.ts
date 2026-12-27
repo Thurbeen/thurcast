@@ -23,6 +23,11 @@ test("at rest the animated icon is the master, with nothing else visible", () =>
   assert.equal(atRest, master);
 });
 
+test("a new colour in the master is refused until the animation knows it", () => {
+  for (const colour of ["#3cc84a", "#23862f", "#6eff6e", "#ffb627", "#ff5c54"])
+    assert.throws(() => animatedIcon(master.replaceAll(colour, "#123456")), /icon\.svg must hold this once/, colour);
+});
+
 test("the animated icon needs nothing outside its file, and reduced motion stops every move", () => {
   assert.doesNotMatch(animated, /<script|\son\w+=|href=|url\(|@import|<foreignObject|infinite/i);
   assert.deepEqual(animated.match(/https?:\/\/[^"]*/g), ["http://www.w3.org/2000/svg"]);
