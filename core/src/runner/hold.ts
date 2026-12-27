@@ -20,13 +20,13 @@ export const batchesOnHold = (store: string): Set<string> =>
 
 const RELEASED = `${NAME}.batch.released`;
 
-export const recordRelease = (store: string, batch: string, freedJobKeys: string[]) =>
+export const recordRelease = (store: string, batch: string, askedJobKeys: string[]) =>
   recordEvent(store, {
     type: RELEASED,
     subject: batch,
     key: [batch, "released", new Date().toISOString(), process.hrtime.bigint()].join("/"),
     correlation: batch,
-    data: { batch, freed_job_keys: freedJobKeys },
+    data: { batch, asked_job_keys: askedJobKeys },
   });
 
 export const isARelease = (type: string) => type === RELEASED;

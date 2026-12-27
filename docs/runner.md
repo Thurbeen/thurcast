@@ -213,7 +213,7 @@ _pipeline/jobs/<job key>/
 | Type | When |
 | --- | --- |
 | `thurcast.batch.started`, `.resumed` | before a batch's first job in a run |
-| `thurcast.batch.released` | when a stopped or held batch is released; it still counts as one that later work may cover. `freed_job_keys` holds the stopped jobs that it freed, an empty list for none; entries of older versions lack it |
+| `thurcast.batch.released` | when a stopped or held batch is released; it still counts as one that later work may cover. `asked_job_keys` holds the jobs that it asks for again, an empty list for none; entries of older versions lack it |
 | `thurcast.stage.running` | a worker is about to start |
 | `thurcast.stage.produced`, `.checked` | the outputs are recorded |
 | `thurcast.stage.failed`, `.stopped` | a job failed, or `stop` recorded a stop |

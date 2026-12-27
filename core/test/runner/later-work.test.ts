@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { readFileSync, writeFileSync } from "node:fs";
+import { readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, test } from "node:test";
 import { keepVersion } from "../../src/current-version.ts";
@@ -1016,21 +1016,39 @@ describe("each later result and each missing job is judged by itself", () => {
     assert.ok(isOffered(world, "old"));
   });
 
-  test("every release records the jobs that it freed, an empty list when it freed none", async () => {
+  const lastRelease = (world: World) => {
+    const lines = readFileSync(join(world.store, "_pipeline", "events.jsonl"), "utf8")
+      .trim()
+      .split("\n");
+    return lines.map((line) => JSON.parse(line)).findLast(({ type }) => type === "thurcast.batch.released").data;
+  };
+
+  test("a release while another batch runs records the jobs that it asks for too", async () => {
     const world = makeWorld();
-    const release = () => {
-      const lines = readFileSync(join(world.store, "_pipeline", "events.jsonl"), "utf8")
-        .trim()
-        .split("\n");
-      return lines.map((line) => JSON.parse(line)).findLast(({ type }) => type === "thurcast.batch.released").data;
-    };
+    queueShared(world, "shares-it", "old");
+    await killDuring(world, "shares-it");
+    assert.equal(cli(world, "stop", "--batch", "old", "--reason", "not yet").code, 0);
+    stopAndResume(world, "shares-it");
+    queue(world, "works", ["anvil"], [held(world, "sculpt")]);
+    const before = started(world).length;
+    const runner = cliStart(world, "run", "--batch", "works");
+    await until(() => started(world).length === before + 1, "the job to start");
+    assert.equal(cli(world, "resume", "--batch", "old").code, 0);
+    letTheHeldRun(world);
+    await runner.exited;
+    const { job_key } = readManifestJson(world, "lantern").rounds["shares-it"]?.stages.sculpt ?? {};
+    assert.deepEqual(lastRelease(world), { batch: "old", asked_job_keys: [job_key] });
+  });
+
+  test("every release records the jobs that it asks for, an empty list for none", async () => {
+    const world = makeWorld();
     queue(world, "old", ["lantern"], [held(world, "sculpt")]);
     stopAndResume(world, "old");
-    assert.deepEqual(release(), { batch: "old", freed_job_keys: [] });
+    assert.deepEqual(lastRelease(world), { batch: "old", asked_job_keys: [] });
     await killDuring(world, "old");
     stopAndResume(world, "old");
     const { job_key } = readManifestJson(world, "lantern").rounds.old?.stages.sculpt ?? {};
-    assert.deepEqual(release(), { batch: "old", freed_job_keys: [job_key] });
+    assert.deepEqual(lastRelease(world), { batch: "old", asked_job_keys: [job_key] });
   });
 
   test("a released batch that is queued again with other inputs does not leave its request to another batch", async () => {
@@ -1057,6 +1075,100 @@ describe("each later result and each missing job is judged by itself", () => {
     refusesOld(world, /may have made/);
     assert.match(saidAbout(world, "old"), /^hull of unsure made a model of lantern later/);
     assert.doesNotMatch(saidAbout(world, "old"), /once more/);
+  });
+
+  test("a release asks for a job whose record another batch had stopped and released before", async () => {
+    const world = makeWorld();
+    queueShared(world, "shares-it", "old");
+    await killDuring(world, "shares-it");
+    stopAndResume(world, "shares-it");
+    await killDuring(world, "old");
+    makeNewer(world);
+    assert.ok(!isOffered(world, "old"));
+    stopAndResume(world, "old");
+    assert.ok(isOffered(world, "old"));
+    assert.ok(!isOffered(world, "shares-it"));
+  });
+
+  const releaseBoth = async (world: World, more = {}) => {
+    const params = { files: ["a.glb"], hold_until_file: heldUntil(world), ...more };
+    for (const name of ["first", "second"]) queue(world, name, ["lantern"], [stage("sculpt", { params })]);
+    await killDuring(world, "first");
+    for (const name of ["first", "second"])
+      assert.equal(cli(world, "stop", "--batch", name, "--reason", "not yet").code, 0);
+    makeNewer(world);
+    for (const name of ["first", "second"]) assert.equal(cli(world, "resume", "--batch", name).code, 0);
+    assert.ok(isOffered(world, "first") && isOffered(world, "second"));
+  };
+
+  test("two released batches share a job: one makes it, the other starts nothing", async () => {
+    const world = makeWorld();
+    await releaseBoth(world);
+    assert.equal(run(world, "first").code, 0);
+    const had = started(world).length;
+    run(world, "second");
+    cli(world, "run", "--all");
+    assert.equal(started(world).length, had);
+  });
+
+  for (const ends of ["fails", "is cut short"])
+    test(`two released batches share a job: when the try of one ${ends}, the other does not start it`, async () => {
+      const world = makeWorld();
+      await releaseBoth(world, ends === "fails" ? { fail: "no luck" } : {});
+      if (ends === "fails") assert.equal(run(world, "first").code, 1);
+      else {
+        rmSync(heldUntil(world));
+        await killDuring(world, "first");
+        letTheHeldRun(world);
+      }
+      const had = started(world).length;
+      assert.match(run(world, "second").stderr, /all it has left to run was made by newer/);
+      assert.equal(started(world).length, had);
+      assert.match(cli(world, "run", "--all").stdout, /left out batch second/);
+    });
+
+  test("two released batches share a job: a run of both starts it once", async () => {
+    const world = makeWorld();
+    await releaseBoth(world);
+    const had = started(world).length;
+    assert.equal(cli(world, "run", "--all").code, 0);
+    assert.equal(started(world).length, had + 1);
+  });
+
+  test("a release that broke off before its event asks when it is repeated", async () => {
+    const world = makeWorld();
+    queueShared(world, "old");
+    await killDuring(world, "old");
+    stopAndResume(world, "old");
+    await killDuring(world, "old");
+    makeNewer(world);
+    assert.equal(cli(world, "stop", "--batch", "old", "--reason", "not yet").code, 0);
+    const path = join(world.store, "lantern", "manifest.json");
+    const manifest = JSON.parse(readFileSync(path, "utf8"));
+    const { stop: _stop, ...record } = manifest.rounds.old.stages.sculpt;
+    assert.equal(record.state, "stopped");
+    manifest.rounds.old.stages.sculpt = { ...record, state: "queued" };
+    writeFileSync(path, JSON.stringify(manifest));
+    assert.equal(cli(world, "resume", "--batch", "old").code, 0);
+    assert.ok(isOffered(world, "old"));
+  });
+
+  test("the text names no job as made once more that stands stopped through another batch", async () => {
+    const world = makeWorld();
+    const own = (id: string, params: object) => ({ id, kind: "prop", params: { sculpt: params } });
+    const cutShort = own("lantern", { files: ["a.glb"], hold_until_file: heldUntil(world) });
+    const sculpt = [stage("sculpt")];
+    queue(world, "old", [own("anvil", { files: ["a.glb"], fail: "no luck" }), cutShort] as Assets, sculpt);
+    queue(world, "shares-it", [cutShort] as Assets, sculpt);
+    const runner = cliStart(world, "run", "--batch", "old");
+    await until(() => started(world).length === 2, "the second job to start");
+    runner.child.kill("SIGKILL");
+    await runner.exited;
+    process.kill(workerNotes(world).at(-1)?.pid ?? 0, "SIGKILL");
+    makeNewer(world);
+    assert.match(saidAbout(world, "old"), /of lantern later\. It is the missing sculpt/);
+    assert.equal(cli(world, "stop", "--batch", "shares-it", "--reason", "not yet").code, 0);
+    assert.equal(saidAbout(world, "old"), "");
   });
 
   test("the text names no job as made once more whose check did not pass, since no run starts it", () => {

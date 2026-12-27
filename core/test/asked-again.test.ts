@@ -34,21 +34,21 @@ function eventsOf(order: Happened[], writes: Writes = "old entries"): Event[] {
     if (kind === "stop") return [stage("stopped")];
     if (kind === "release") {
       const isNew = writes === "new entries" || (writes === "old, then new entries" && place >= order.length / 2);
-      const freed = isNew ? { freed_job_keys: freesTheJob(order, place) ? [JOB] : [] } : {};
-      return [{ type: "thurcast.batch.released", subject: batch, data: { batch, ...freed }, at }];
+      const asked = isNew ? { asked_job_keys: asksForTheJob(order, place) ? [JOB] : [] } : {};
+      return [{ type: "thurcast.batch.released", subject: batch, data: { batch, ...asked }, at }];
     }
     if (kind === "killed") return [stage("running")];
     return kind === "failed" ? [stage("running"), stage("failed")] : [];
   });
 }
 
-const freesTheJob = (order: Happened[], place: number) => {
-  const before = order.slice(0, place).filter(({ kind }) => kind !== "queued again");
+const asksForTheJob = (order: Happened[], place: number) => {
+  const before = order.slice(0, place).filter((each) => each.kind === "stop" || isATry(each));
   return order[place]?.kind === "release" && before.at(-1)?.kind === "stop";
 };
 
 function isAskedByTheWords(batch: string, order: Happened[]): boolean | "not recorded" {
-  const releases = order.map((_, place) => place).filter((place) => freesTheJob(order, place));
+  const releases = order.map((_, place) => place).filter((place) => asksForTheJob(order, place));
   if (!releases.length) return "not recorded";
   return releases.some((place) => {
     const since = order.slice(place + 1);
@@ -116,7 +116,20 @@ test("new entries give the same answer when no batch shows the job any more", ()
   }
 });
 
-test("a release that freed no job is not read as an old entry", () => {
+test("two released batches both ask until one of them tries the job, whether that try works or fails", () => {
+  const bothReleased: Happened[] = [
+    { kind: "killed", batch: "a" },
+    { kind: "stop", batch: "a" },
+    { kind: "release", batch: "a" },
+    { kind: "release", batch: "b" },
+  ];
+  const asked = (order: Happened[]) => BATCHES.map((batch) => isAsked(batch, order, eventsOf(order, "new entries")));
+  assert.deepEqual(asked(bothReleased), [true, true, false]);
+  for (const kind of ["killed", "failed"] as const)
+    assert.deepEqual(asked([...bothReleased, { kind, batch: "a" }]), [false, false, false]);
+});
+
+test("a release that asks for no job is not read as an old entry", () => {
   const stopped = eventsOf([{ kind: "stop", batch: "a" }]);
   const release = (data: object) => ({
     type: "thurcast.batch.released",
@@ -129,7 +142,7 @@ test("a release that freed no job is not read as an old entry", () => {
     return BATCHES.map((batch) => asked(batch, JOB, ""));
   };
   assert.deepEqual(answers({}), [false, true, false]);
-  assert.deepEqual(answers({ freed_job_keys: [] }), ["not recorded", "not recorded", "not recorded"]);
+  assert.deepEqual(answers({ asked_job_keys: [] }), ["not recorded", "not recorded", "not recorded"]);
 });
 
 test("a release of a batch that does not show the job asks for nothing", () => {

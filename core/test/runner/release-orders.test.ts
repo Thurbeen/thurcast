@@ -14,7 +14,12 @@ import { batch, cli, makeWorld, readManifestJson, stage, tempDir } from "./suppo
 
 const SHARING = ["a", "b"];
 const KINDS = ["stop", "release", "killed", "failed", "queued again"] as const;
-type Happened = { kind: (typeof KINDS)[number] | "made"; batch: string; stoppedTheJob?: boolean };
+type Happened = {
+  kind: (typeof KINDS)[number] | "made";
+  batch: string;
+  stoppedTheJob?: boolean;
+  foundItWaiting?: boolean;
+};
 
 const HAPPENINGS: Happened[] = [
   ...KINDS.flatMap((kind) => SHARING.map((name) => ({ kind, batch: name }))),
@@ -100,6 +105,12 @@ function tryTheJob(store: string, name: string, ends: "killed" | "failed" | "mad
   return true;
 }
 
+function isARecordWaiting(store: string): boolean {
+  const manifest = loadManifests(store, [entryOf(store, "a")]).get("lamp");
+  const records = Object.values(manifest?.rounds ?? {}).flatMap(({ stages }) => stages.sculpt ?? []);
+  return records.some(({ state }) => state === "stopped" || state === "queued");
+}
+
 async function happens(store: string, next: Happened): Promise<Happened | undefined> {
   const { kind, batch: name } = next;
   if (kind === "made" || kind === "killed" || kind === "failed") return tryTheJob(store, name, kind) ? next : undefined;
@@ -113,8 +124,9 @@ async function happens(store: string, next: Happened): Promise<Happened | undefi
       const stopped = await stopBatch(store, name, "not yet", async () => {});
       return { ...next, stoppedTheJob: stopped.length > 0 };
     }
+    const foundItWaiting = isARecordWaiting(store);
     await resumeBatch(store, name);
-    return next;
+    return { ...next, foundItWaiting };
   } catch (error) {
     if (error instanceof Refusal) return undefined;
     throw error;
@@ -125,10 +137,11 @@ function isAskedAgainByTheWords(name: string, order: Happened[]): boolean {
   const last = order.findLastIndex(
     ({ kind, stoppedTheJob }) => kind === "killed" || kind === "failed" || stoppedTheJob,
   );
-  if (!order[last]?.stoppedTheJob) return false;
-  const released = order.findIndex(({ kind }, place) => kind === "release" && place > last);
+  const released = order.findLastIndex(
+    ({ kind, batch: by, foundItWaiting }) => kind === "release" && by === name && foundItWaiting,
+  );
   const queuedAgain = order.findLastIndex(({ kind, batch: by }) => kind === "queued again" && by === name);
-  return order[released]?.batch === name && queuedAgain < released;
+  return released > last && queuedAgain < released;
 }
 
 function isOfferedByTheWords(name: string, order: Happened[]): boolean {
