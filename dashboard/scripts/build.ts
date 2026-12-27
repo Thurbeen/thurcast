@@ -2,6 +2,7 @@ import { execFileSync } from "node:child_process";
 import { copyFileSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { ANIMATED } from "../../brand/animated-icon.ts";
 import { exportIcons, ICON_SIZES, MASTER, SMALL } from "../../brand/icons.ts";
 import { ICONS, RESULT_ICONS } from "../web/icons.ts";
 
@@ -24,6 +25,7 @@ for (const file of readdirSync(join(root, "web", "fonts")))
   copyFileSync(join(root, "web", "fonts", file), join(dist, file));
 copyFileSync(MASTER, join(dist, "icon.svg"));
 copyFileSync(SMALL, join(dist, "icon-small.svg"));
+copyFileSync(ANIMATED, join(dist, "icon-animated.svg"));
 exportIcons(join(root, "node_modules", ".bin", "tauri"), dist, ICON_SIZES.dashboard);
 const three = join(root, "node_modules", "three");
 const THREE_FILES: Record<string, string> = {

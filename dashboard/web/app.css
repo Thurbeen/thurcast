@@ -3457,6 +3457,10 @@ div.stage-col {
   margin: 0 auto;
   padding: calc(24px + var(--safe-top)) calc(16px + var(--safe-right)) 0 calc(16px + var(--safe-left));
 }
+.welcome-logo {
+  display: block;
+  margin-bottom: 16px;
+}
 .welcome-intro h1 {
   margin: 0 0 8px;
   font: 700 clamp(26px, 5vw, 36px) / 1.1 var(--display);
