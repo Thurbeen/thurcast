@@ -91,7 +91,8 @@ const USAGE = `usage: node core/src/cli.ts <command> [--store PATH] [--json]
                      approve the shape try that batch B textures: the try whose silhouette
                      best matches the approved views, or try N when given;
                      for both, --seen is the value that sheet asset printed: it refuses files
-                     made again since. It is needed with --words, and optional for the caller's own choice.
+                     made again since, and a decision made since. It is needed with --words,
+                     and optional for the caller's own choice.
                      In a Fleet Task both need --session NAME --words "what the person said";
                      without the person, "thurcast review approve" records the Task's own choice
   adapters           the rounds of every adapter loop: verdict, adapter sha256, the kept one
