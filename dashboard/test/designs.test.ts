@@ -1,10 +1,14 @@
 import assert from "node:assert/strict";
 import type { ChildProcess } from "node:child_process";
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { setTimeout as sleep } from "node:timers/promises";
 import { after, before, describe, test } from "node:test";
+import { pickDesign } from "../../core/src/gate-1.ts";
+import { runnerLockName, tryLock } from "../../core/src/runner/lock.ts";
 import { readQueue, writeEntry } from "../../core/src/runner/queue.ts";
 import { recordReview } from "../../core/src/runner/reviews.ts";
+import { readReviews } from "../../core/src/runner/review-log.ts";
 import { PROFILE } from "../../core/test-klein/support.ts";
 import { addBatch, batch, cli, makeWorld, stage, tempDir, type World } from "../../core/test/runner/support.ts";
 import { Browser, cornersShown, findChromium, markedPng, VIEWPORTS } from "./browser.ts";
@@ -78,6 +82,20 @@ const workflowOf = async (base: string) =>
     gates: { id: string; waiting: Position[] }[];
     assets: Position[];
   };
+
+const LONGER_THAN_A_MESSAGE_MS = 6000;
+
+function startedFrom(world: World, asset: string, picked: string) {
+  const file = join(world.store, asset, "manifest.json");
+  const manifest = JSON.parse(readFileSync(file, "utf8"));
+  const sha256 = manifest.rounds.r1.stages.preview.outputs[picked];
+  manifest.rounds.r1.stages.concept = {
+    ...manifest.rounds.r1.stages.preview,
+    inputs: { [picked]: sha256 },
+    outputs: {},
+  };
+  writeJson(file, manifest);
+}
 
 const pickAt = (base: string, asset: string, design: number) =>
   fetch(`${base}/p/demo/api/designs/pick`, {
@@ -257,6 +275,174 @@ describe("gate 1 on the dashboard", () => {
     } finally {
       await browser.close();
     }
+  });
+});
+
+function pickedAgainAfterAStop(reason: string) {
+  const world = makeWorld();
+  assert.equal(addBatch(world, previewed(world, "bowl")).code, 0);
+  cli(world, "run");
+  writeJson(join(world.store, "_pipeline", "settings.json"), RENTALS_ON);
+  const pick = (design: number) =>
+    pickDesign(world.store, {
+      asset: "bowl",
+      round: "r1",
+      design,
+      by: "Ada",
+      profile: PROFILE as never,
+      batchA: BATCH_A as never,
+      replace: true,
+    });
+  const first = pick(1).queued;
+  assert.ok(first);
+  writeEntry(world.store, {
+    ...first,
+    state: "stopped",
+    stop: { reason, at: new Date().toISOString() },
+  });
+  startedFrom(world, "bowl", "preview/r1/design-1.png");
+  pick(1);
+  return readQueue(world.store)
+    .filter(({ batch: { name } }) => name.startsWith("a1-"))
+    .map(({ batch: { name }, state }) => [name, state]);
+}
+
+test("a pick that goes back to a design whose batch another pick stopped queues that design again", () => {
+  assert.deepEqual(pickedAgainAfterAStop("replaced by the pick of design 2 of round r1"), [
+    ["a1-bowl", "stopped"],
+    ["a1-bowl-2", "queued"],
+  ]);
+});
+
+test("a pick of a design whose batch a person stopped leaves that batch stopped and queues no other", () => {
+  assert.deepEqual(pickedAgainAfterAStop("the handle needs a second look"), [["a1-bowl", "stopped"]]);
+});
+
+describe("what the page says of a pick that was recorded", {
+  skip: findChromium() ? false : "no Chromium found: set CHROME_BIN to run the browser checks",
+}, () => {
+  let world: World;
+  let browser: Browser;
+  let base: string;
+  let server: ChildProcess;
+  const picksRecorded = (asset: string) => readReviews(world.store).filter((review) => review.asset === asset).length;
+  const batchesOf = (asset: string) =>
+    readQueue(world.store).filter(({ batch: { name } }) => name === `a1-${asset}`).length;
+  const pickFirst = async (asset: string, before = "", note = "") => {
+    const button = `document.querySelector('.inbox-detail [data-asset="${asset}"] [data-action="step-pick"]')`;
+    await browser.open(`${base}/p/demo/review?asset=${asset}`, button);
+    if (before) await browser.evaluate(before);
+    if (note) await browser.type(note);
+    await browser.evaluate(`document.querySelector('.toasts').replaceChildren(); ${button}.click()`);
+    await browser.confirm("the pick");
+    await browser.until("document.querySelector('.toast')", "a message");
+    await browser.until(`!document.querySelector('[data-action="step-pick"]:disabled')`, "the pick to be over");
+    return browser.evaluate<string>("document.querySelector('.toasts').textContent");
+  };
+
+  before(async () => {
+    world = makeWorld();
+    for (const asset of ["bell", "drum", "harp", "gong"])
+      assert.equal(addBatch(world, previewed(world, asset)).code, 0);
+    cli(world, "run");
+    writeJson(join(world.store, "_pipeline", "settings.json"), RENTALS_ON);
+    ({ base, server } = await serve(world, { batch_a: BATCH_A }));
+    browser = await Browser.launch(findChromium() as string);
+  });
+
+  after(async () => {
+    await browser?.close();
+    server?.kill();
+  });
+
+  test("a pick whose batch cannot be queued is said to be recorded, and the repeat queues it", async () => {
+    const queue = join(world.store, "_pipeline", "queue");
+    chmodSync(queue, 0o555);
+    const note = `document.querySelector('.inbox-detail [data-asset="bell"] textarea').focus()`;
+    const said = await pickFirst("bell", note, "a deeper tone").finally(() => chmodSync(queue, 0o755));
+    assert.deepEqual([picksRecorded("bell"), batchesOf("bell")], [1, 0]);
+    assert.match(said, /design 1 of bell is recorded, but its batch could not be queued: .*Pick it again/);
+    assert.doesNotMatch(said, /Not recorded/);
+    assert.match(said, /note was not sent: “a deeper tone”/);
+    await sleep(LONGER_THAN_A_MESSAGE_MS);
+    const again =
+      "[...document.querySelectorAll('.toast button')].find((button) => /Pick it again/.test(button.textContent))";
+    await browser.evaluate(`{
+      const real = window.fetch;
+      window.fetch = (url, options) => {
+        if (!String(url).includes("/api/estimate")) return real(url, options);
+        window.fetch = real;
+        return Promise.reject(new TypeError("offline"));
+      };
+      ${again}.click();
+    }`);
+    await browser.until(
+      `!${again}.disabled && /was not sent: offline/.test(document.querySelector('.toasts').textContent)`,
+      "the button to be ready when the dashboard is away",
+    );
+    await browser.evaluate(`${again}.click()`);
+    await browser.until("document.querySelector('dialog[open]')", "the question");
+    await browser.evaluate("document.querySelector('dialog[open]').close()");
+    await browser.until(`!${again}.disabled`, "the button to be ready after Cancel");
+    assert.deepEqual([picksRecorded("bell"), batchesOf("bell")], [1, 0]);
+    await browser.evaluate(`${again}.click()`);
+    await browser.confirm("the pick");
+    await browser.until(`!${again}`, "the offer to go once the pick is through");
+    assert.deepEqual([picksRecorded("bell"), batchesOf("bell")], [1, 1]);
+  });
+
+  test("a repeat that is refused is not called unrecorded, and the offer stays until it is closed", async () => {
+    const queue = join(world.store, "_pipeline", "queue");
+    chmodSync(queue, 0o555);
+    await pickFirst("gong").finally(() => chmodSync(queue, 0o755));
+    assert.equal((await pickAt(base, "gong", 2)).status, 200);
+    const toastButton = (label: string) =>
+      `[...document.querySelectorAll('.toast')].filter((toast) => /of gong is recorded/.test(toast.textContent)).flatMap((toast) => [...toast.querySelectorAll("button")]).find((button) => button.textContent.includes("${label}"))`;
+    const runner = await tryLock(runnerLockName(world.store), "a runner");
+    assert.ok("release" in runner);
+    try {
+      await browser.evaluate(`${toastButton("Pick it again")}.click()`);
+      await browser.confirm("the pick");
+      await browser.until("/a runner is working/.test(document.querySelector('.toasts').textContent)", "the refusal");
+    } finally {
+      await runner.release();
+    }
+    assert.doesNotMatch(
+      await browser.evaluate<string>("document.querySelector('.toasts').textContent"),
+      /Not recorded/,
+    );
+    await browser.until(`${toastButton("Pick it again")}?.disabled === false`, "the offer to stay");
+    await browser.evaluate(`${toastButton("Close")}.click()`);
+    assert.equal(await browser.evaluate(`Boolean(${toastButton("Pick it again")})`), false);
+  });
+
+  test("a pick after which the dashboard failed for an unknown reason may be recorded or not", async () => {
+    const pipeline = join(world.store, "_pipeline");
+    chmodSync(pipeline, 0o333);
+    const said = await pickFirst("harp").finally(() => chmodSync(pipeline, 0o755));
+    assert.equal(picksRecorded("harp"), 1);
+    assert.match(said, /harp.* It may be recorded or not/);
+    assert.doesNotMatch(said, /Not recorded/);
+  });
+
+  test("a pick is not called unrecorded when only the page cannot be read again", async () => {
+    const said = await pickFirst(
+      "drum",
+      `{
+        const real = window.fetch;
+        let picked = false;
+        window.fetch = async (url, options) => {
+          if (picked && !options?.method && !String(url).includes("/events")) throw new TypeError("offline");
+          const answer = await real(url, options);
+          picked ||= String(url).endsWith("/api/designs/pick");
+          return answer;
+        };
+      }`,
+    );
+    assert.deepEqual([picksRecorded("drum"), batchesOf("drum")], [1, 1]);
+    assert.match(said, /of drum: design 1 picked/);
+    assert.match(said, /could not be read again/);
+    assert.doesNotMatch(said, /Not recorded/);
   });
 });
 

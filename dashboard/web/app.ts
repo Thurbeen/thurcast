@@ -7154,13 +7154,59 @@ function forgetNotes(key: string) {
   delete state.stepTries[key];
 }
 
-async function pickDesign(holder: HTMLElement, clicked?: HTMLElement, unanswered: () => void = () => undefined) {
+async function isPickConfirmed(asset: string, round: string, design: number): Promise<boolean> {
+  try {
+    return await confirmEstimate(
+      { asset, round, design: String(design) },
+      `Pick design ${design} of ${asset}?`,
+      "Pick it",
+    );
+  } catch (error) {
+    toast(`Your pick for ${asset} was not sent: ${(error as Error).message}`, "error");
+    return false;
+  }
+}
+
+type PickOffer = { design: string; message: HTMLElement };
+
+const pickOffers = new Map<string, PickOffer>();
+
+function closePickOffer(asset: string) {
+  pickOffers.get(asset)?.message.remove();
+  pickOffers.delete(asset);
+}
+
+function offerToPickAgain(pick: { asset: string; design: string }, why: string, again: () => Promise<void>) {
+  const { asset, design } = pick;
+  closePickOffer(asset);
+  const close = { label: "Close", icon: "close" as const, run: () => closePickOffer(asset) };
+  const message = toast(why, "error", close, Number.POSITIVE_INFINITY);
+  const button = document.createElement("button");
+  button.className = "btn ghost";
+  button.innerHTML = `${icon("send", "sm")} Pick it again`;
+  button.onmousedown = keepTheMessageInPlace;
+  button.onclick = async () => {
+    button.disabled = true;
+    await again();
+    button.disabled = false;
+  };
+  message.querySelector("button")?.before(button);
+  pickOffers.set(asset, { design, message });
+}
+
+async function pickDesign(
+  holder: HTMLElement,
+  clicked?: HTMLElement,
+  unanswered: () => void = () => undefined,
+): Promise<void> {
   const key = holder.dataset.step ?? "";
   const asset = holder.dataset.asset ?? "";
   const design = Number(clicked?.dataset.design);
   const round = clicked?.dataset.round || (holder.dataset.round ?? "");
-  const query = { asset, round, design: String(design) };
-  if (!(await confirmEstimate(query, `Pick design ${design} of ${asset}?`, "Pick it"))) return;
+  if (!(await isPickConfirmed(asset, round, design))) return;
+  const pick = { asset, design: `${round}/${design}` };
+  const again = () => pickDesign(holder, clicked);
+  const isARepeat = pickOffers.get(asset)?.design === pick.design;
   void writeHeld();
   state.stepSending = key;
   onItsWay.add(key);
@@ -7191,25 +7237,46 @@ async function pickDesign(holder: HTMLElement, clicked?: HTMLElement, unanswered
     );
     const answer = (await res.json().catch(() => ({}))) as {
       error?: string;
+      recorded?: boolean;
       waiting?: string;
       not_copied?: string;
     };
-    if (!res.ok) throw new Error(answer.error ?? `${res.status}`);
+    if (!res.ok && !answer.error)
+      return offerToPickAgain(
+        pick,
+        `The dashboard failed while it recorded your pick for ${asset}. ${MAY_BE_RECORDED}`,
+        again,
+      );
+    if (!res.ok && !answer.recorded) throw new Error(answer.error);
     if (answer.not_copied) toastNotCopied(answer.not_copied);
     const written = (state.stepNotes[key] ?? "").trim();
     forgetNotes(key);
     if (written) toastUntilClosed(`A design of ${asset} was picked. Your note was not sent: “${written}”`);
-    toast(`${holder.dataset.stage} of ${asset}: design ${design} picked${answer.waiting ? `: ${answer.waiting}` : ""}`);
-    if (route() === "workflow") return await readTrackAgain();
-    state.steps = await getJson<StepsReport>("/api/steps");
-    state.summary = await getJson<Summary>("/api/summary");
-    await loadInbox();
+    if (answer.error) offerToPickAgain(pick, answer.error, again);
+    else {
+      closePickOffer(asset);
+      toast(
+        `${holder.dataset.stage} of ${asset}: design ${design} picked${answer.waiting ? `: ${answer.waiting}` : ""}`,
+      );
+    }
+    await readAfterAPick(asset);
   } catch (error) {
-    toast(`Not recorded: ${(error as Error).message}`, "error");
+    toast(`${isARepeat ? "Not picked again" : "Not recorded"}: ${(error as Error).message}`, "error");
   } finally {
     if (state.stepSending === key) state.stepSending = undefined;
     onItsWay.delete(key);
     render();
+  }
+}
+
+async function readAfterAPick(asset: string) {
+  try {
+    if (route() === "workflow") return await readTrackAgain();
+    state.steps = await getJson<StepsReport>("/api/steps");
+    state.summary = await getJson<Summary>("/api/summary");
+    await loadInbox();
+  } catch {
+    toast(`Your pick for ${asset} is recorded, but the page could not be read again. Reload it.`, "error");
   }
 }
 
