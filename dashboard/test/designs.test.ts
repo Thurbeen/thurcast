@@ -395,7 +395,7 @@ describe("what the page says of a pick that was recorded", {
     const queue = join(world.store, "_pipeline", "queue");
     chmodSync(queue, 0o555);
     await pickFirst("gong").finally(() => chmodSync(queue, 0o755));
-    assert.equal((await pickAt(base, "gong", 2)).status, 200);
+    assert.equal((await pickAt(base, "gong", 1)).status, 200);
     const toastButton = (label: string) =>
       `[...document.querySelectorAll('.toast')].filter((toast) => /of gong is recorded/.test(toast.textContent)).flatMap((toast) => [...toast.querySelectorAll("button")]).find((button) => button.textContent.includes("${label}"))`;
     const runner = await tryLock(runnerLockName(world.store), "a runner");
