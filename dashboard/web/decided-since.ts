@@ -1,7 +1,7 @@
 import { esc } from "./labels.ts";
 
 export type After = string | null;
-type Last = { decision: string; by: string; at: string; comment: string };
+type Last = { decision: string; by: string; at: string; comment: string; round?: string };
 export type DecidedSince = { asset: string; last: Last | null };
 type Refusal = { code?: string; last?: Last | null };
 
@@ -32,8 +32,8 @@ function whenOf(at: string): string {
 
 function sentence({ asset, last }: DecidedSince): string {
   if (!last) return `The decision on ${asset} was withdrawn since you saw it.`;
-  const { decision, by, at, comment } = last;
-  return `${asset} ${DID[decision] ?? decision} by ${by} ${whenOf(at)}${comment ? `: “${comment}”` : ""}.`;
+  const { decision, by, at, comment, round } = last;
+  return `${asset} ${DID[decision] ?? decision} by ${by} ${whenOf(at)}${comment ? `: “${comment}”` : ""}${round ? ` in round ${round}` : ""}.`;
 }
 
 function keepWords([first, ...others]: DecidedSince[]): string {
@@ -72,4 +72,24 @@ export function askAfterDecidedSince(toasts: HTMLElement, { since, yours, note, 
     if (pressed === "anyway") send();
   });
   toasts.append(card);
+}
+
+export type SentDecision = {
+  decision: "approved" | "redo" | "qa-passed";
+  note: string;
+  seed?: number | undefined;
+  try?: number | undefined;
+};
+
+const wordsOf = (note: string) => (note.match(/[\p{L}\p{N}]+/gu) ?? []).toSorted().join(" ");
+
+const isTheSameChoice = (sent: number | undefined, recorded: string | undefined) =>
+  sent === undefined || recorded === undefined || sent === Number(recorded);
+
+export function isRecordedAs(recorded: { decision: string; note: string }, sent: SentDecision): boolean {
+  if (recorded.decision !== sent.decision) return false;
+  if (sent.decision === "redo") return wordsOf(recorded.note) === wordsOf(sent.note);
+  const seed = /^kept seed (\d+)/.exec(recorded.note)?.[1];
+  const picked = /^(?:picked|automatic) try (\d+)/.exec(recorded.note)?.[1];
+  return isTheSameChoice(sent.seed, seed) && isTheSameChoice(sent.try, picked);
 }

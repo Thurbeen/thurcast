@@ -135,7 +135,15 @@ import {
   stepPercent,
   withPercent,
 } from "./states.ts";
-import { type After, askAfterDecidedSince, type DecidedSince, followed, isDecidedSince } from "./decided-since.ts";
+import {
+  type After,
+  askAfterDecidedSince,
+  type DecidedSince,
+  followed,
+  isDecidedSince,
+  isRecordedAs,
+  type SentDecision,
+} from "./decided-since.ts";
 import { AnotherIsRecorded, unlessAnotherIsRecorded, untilAnswered } from "./decision-answer.ts";
 import { forgetReads, readShared, post } from "./requests.ts";
 
@@ -3288,6 +3296,7 @@ async function commit(pending: Pending) {
   onItsWay.add(decided);
   pending.bar?.remove();
   let recorded = false;
+  let ask = () => {};
   const res = await sendDecision(pending.asset, [decided], () =>
     post(`${BASE}/api/decisions`, {
       method: "POST",
@@ -3299,12 +3308,14 @@ async function commit(pending: Pending) {
   if (!res.ok) {
     const answer = (await res.json().catch(() => ({ error: res.statusText }))) as NotRecorded;
     if (wasDecidedSince(answer))
-      askAfterDecidedSince(toasts, {
-        since: [{ asset: pending.asset, last: answer.last }],
-        ...ANYWAY[pending.body.decision === "approve" ? "approved" : "redo"],
-        note: String(pending.body.text ?? ""),
-        send: () => void commit({ ...pending, click: newClick(), body: { ...pending.body, after: followed(answer) } }),
-      });
+      ask = () =>
+        askAfterDecidedSince(toasts, {
+          since: [{ asset: pending.asset, last: answer.last }],
+          ...ANYWAY[pending.body.decision === "approve" ? "approved" : "redo"],
+          note: String(pending.body.text ?? ""),
+          send: () =>
+            void commit({ ...pending, click: newClick(), body: { ...pending.body, after: followed(answer) } }),
+        });
     else toast(`Not recorded: ${answer.error}`, "error");
   } else {
     recorded = true;
@@ -3330,6 +3341,7 @@ async function commit(pending: Pending) {
     if (route() === "inbox") await loadInbox();
   } catch {}
   onItsWay.delete(decided);
+  ask();
   render();
 }
 
@@ -3634,20 +3646,26 @@ function selectAgain(held: Held, images: HeldImage[]) {
   document.getElementById("grid-note")?.blur();
 }
 
+const CONFLICT = 409;
 const UNCONFIRMED_KEY = `review-unconfirmed:${PROJECT_ID}:`;
 
-type Sent = { image: string; decision: HeldImage["decision"]; note: string };
+type Sent = SentDecision & { image: string };
 
 const sentIn = ({ images, comment = "" }: Pick<Held, "images" | "comment">): Sent[] =>
-  images.map(({ item, decision }) => ({ image: tileKey(item), decision, note: comment }));
+  images.map(({ item, decision, seed, try: picked }) => ({
+    image: tileKey(item),
+    decision,
+    note: comment,
+    seed,
+    try: picked,
+  }));
 
 function isMissingIn(inbox: Inbox | undefined): (sent: Sent) => boolean {
   const waiting = new Set(undecidedIn(inbox).map(tileKey));
   const decided = new Map((inbox?.groups ?? []).flatMap((group) => group.decided.map((each) => [tileKey(each), each])));
-  return ({ image, decision, note }) => {
-    const last = decided.get(image);
-    const isAnother = last && (last.decision !== decision || (decision === "redo" && last.note !== note));
-    return waiting.has(image) || Boolean(isAnother);
+  return (sent) => {
+    const recorded = decided.get(sent.image);
+    return waiting.has(sent.image) || (recorded !== undefined && !isRecordedAs(recorded, sent));
   };
 }
 
@@ -7359,13 +7377,13 @@ async function pickDesign(
     if (isDecidedSince(answer)) {
       const since = { asset, last: answer.last };
       closePickOffer(asset);
-      await refreshReview();
+      await refreshReview().catch(() => undefined);
       const warning = warningOfStartedWork(asset);
       askAfterDecidedSince(toasts, {
         warning,
         since: [since],
-        yours: `Your pick of design ${design}`,
-        anyway: `Pick design ${design} anyway`,
+        yours: `Your pick of design ${design} in round ${round}`,
+        anyway: `Pick design ${design} of ${round} anyway`,
         send: () => void pickDesign(holder, clicked, undefined, { since, replace: warning !== undefined }),
       });
       return;
@@ -7376,7 +7394,10 @@ async function pickDesign(
         `The dashboard failed while it recorded your pick for ${asset}. ${MAY_BE_RECORDED}`,
         again,
       );
-    if (!res.ok && !answer.recorded) throw new Error(answer.error);
+    if (!res.ok && !answer.recorded) {
+      await refreshReview().catch(() => undefined);
+      throw new Error(answer.error);
+    }
     if (answer.not_copied) toastNotCopied(answer.not_copied);
     const written = (state.stepNotes[key] ?? "").trim();
     forgetNotes(key);

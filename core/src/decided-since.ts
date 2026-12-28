@@ -4,7 +4,14 @@ import { Refusal } from "./runner/queue.ts";
 import { readReviews } from "./runner/review-log.ts";
 
 export type After = string | null;
-export type LastDecision = { decision: Review["decision"]; by: string; at: string; comment: string };
+export type LastDecision = {
+  decision: Review["decision"];
+  by: string;
+  at: string;
+  comment: string;
+  round?: string;
+  stage?: string;
+};
 
 type Step = Pick<Review, "asset" | "round" | "stage">;
 
@@ -31,11 +38,14 @@ export function refuseUnlessItFollows(asset: string, after: After | undefined, l
   if (after === undefined || isSameTime(after, last?.at ?? null)) return;
   if (!last) throw new DecidedSince(`the decision on ${asset} was withdrawn`, null);
   const { decision, by, at, comment } = last;
-  throw new DecidedSince(`${asset} was ${DID[decision]} by ${by} on ${dayAndTime(at)}${said(comment)},`, {
+  const picked = last.stage === PREVIEW_STAGE ? { round: last.round } : {};
+  const inRound = picked.round ? ` in round ${picked.round}` : "";
+  throw new DecidedSince(`${asset} was ${DID[decision]} by ${by} on ${dayAndTime(at)}${said(comment)}${inRound},`, {
     decision,
     by,
     at,
     comment,
+    ...picked,
   });
 }
 

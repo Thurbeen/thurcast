@@ -248,7 +248,7 @@ describe("a page that was opened before another decision", {
     await browser.until(CARD, "the first pick");
     assert.match(
       await browser.evaluate<string>(SAID),
-      /vase was approved by owner.*picked design 1.*already started concept/,
+      /vase was approved by owner.*picked design 1” in round r1.*Your pick of design 2 in round r1.*already started concept/,
     );
     await browser.evaluate(`${buttonOn("Keep the approval")}.focus()`);
     await press("Keep the approval");

@@ -162,7 +162,7 @@ test("picks from two rounds are one choice: the second old page is told of the f
   assert.deepEqual([error.details.code, lastIn(error)?.comment], ["decided-since", "picked design 1"]);
   assert.match(
     refusal(at, "gate", "pick", "lantern", "r1", "2", ...shown, ...PROPS).error,
-    /picked design 1.*since it was shown/,
+    /picked design 1” in round r2, since it was shown/,
   );
   const previews = steps(config).assets.find(({ id }) => id === "lantern")?.previews as unknown as {
     after: string;
