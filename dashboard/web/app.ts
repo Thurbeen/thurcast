@@ -3309,7 +3309,6 @@ async function commit(pending: Pending) {
   } else {
     recorded = true;
   }
-  onItsWay.delete(decided);
   const draft = state.drafts[decided];
   const written = draft?.text.trim();
   if (!recorded) showAsset(pending.asset, pending.round);
@@ -3330,6 +3329,7 @@ async function commit(pending: Pending) {
     state.summary = await getJson<Summary>("/api/summary");
     if (route() === "inbox") await loadInbox();
   } catch {}
+  onItsWay.delete(decided);
   render();
 }
 
@@ -3636,10 +3636,25 @@ function selectAgain(held: Held, images: HeldImage[]) {
 
 const UNCONFIRMED_KEY = `review-unconfirmed:${PROJECT_ID}:`;
 
-function rememberUnconfirmed(images: HeldImage[]): string {
+type Sent = { image: string; decision: HeldImage["decision"]; note: string };
+
+const sentIn = ({ images, comment = "" }: Pick<Held, "images" | "comment">): Sent[] =>
+  images.map(({ item, decision }) => ({ image: tileKey(item), decision, note: comment }));
+
+function isMissingIn(inbox: Inbox | undefined): (sent: Sent) => boolean {
+  const waiting = new Set(undecidedIn(inbox).map(tileKey));
+  const decided = new Map((inbox?.groups ?? []).flatMap((group) => group.decided.map((each) => [tileKey(each), each])));
+  return ({ image, decision, note }) => {
+    const last = decided.get(image);
+    const isAnother = last && (last.decision !== decision || (decision === "redo" && last.note !== note));
+    return waiting.has(image) || Boolean(isAnother);
+  };
+}
+
+function rememberUnconfirmed(held: Held): string {
   const key = `${UNCONFIRMED_KEY}${newClick()}`;
   try {
-    localStorage.setItem(key, JSON.stringify(images.map(({ item }) => tileKey(item))));
+    localStorage.setItem(key, JSON.stringify(sentIn(held)));
   } catch (error) {
     console.warn("a decision lost while the page closes will not be reported", error);
   }
@@ -3654,12 +3669,18 @@ const undecidedIn = (inbox: Inbox | undefined): InboxItem[] => [
 async function reportUnconfirmed() {
   const kept = Object.keys(localStorage).filter((key) => key.startsWith(UNCONFIRMED_KEY));
   if (!kept.length) return;
-  const sent = kept.flatMap((key) => JSON.parse(localStorage.getItem(key) ?? "[]") as string[]);
+  const sent = kept.flatMap((key) => JSON.parse(localStorage.getItem(key) ?? "[]") as Sent[]);
   const inbox = await getJson<Inbox>("/api/inbox?settled=1");
   for (const key of kept) localStorage.removeItem(key);
-  const waiting = new Set(undecidedIn(inbox).map(tileKey));
-  const lost = sent.filter((key) => waiting.has(key)).length;
-  if (lost) toastNotRecorded(lost, sent.length, "the page closed before the dashboard answered");
+  const lost = sent.filter(isMissingIn(inbox));
+  const notes = [...new Set(lost.flatMap(({ note }) => (note ? [`“${note}”`] : [])))].join(", ");
+  const keptNote = notes ? `. Your note: ${notes}` : "";
+  if (lost.length)
+    toastNotRecorded(
+      lost.length,
+      sent.length,
+      `the page closed before the dashboard answered, or another decision came first${keptNote}`,
+    );
 }
 
 function toastUntilClosed(message: string) {
@@ -3746,7 +3767,7 @@ const wasDecidedSince = (image: NotRecorded): image is NotRecorded & DecidedSinc
 
 async function write(held: Held) {
   state.writing.add(held);
-  const unconfirmed = rememberUnconfirmed(held.images);
+  const unconfirmed = rememberUnconfirmed(held);
   const answered = await sendHeld(held);
   const refused = new Set(answered.map(tileKey));
   const recorded = held.images.filter(({ item }) => !refused.has(tileKey(item)));
@@ -3756,11 +3777,15 @@ async function write(held: Held) {
   state.writing.delete(held);
   localStorage.removeItem(unconfirmed);
   forgetEmptyLists();
-  const waiting = new Set(undecidedIn(state.inbox).map(tileKey));
+  const missing = new Set(
+    sentIn(held)
+      .filter(isMissingIn(state.inbox))
+      .map(({ image }) => image),
+  );
   const since = answered.filter(wasDecidedSince);
   if (since.length) askAboutDecidedSince(held, since);
   const failed = answered.filter(
-    (image) => !wasDecidedSince(image) && (!image.unanswered || waiting.has(tileKey(image))),
+    (image) => !wasDecidedSince(image) && (!image.unanswered || missing.has(tileKey(image))),
   );
   if (failed.length) {
     const lost = new Set(failed.map(tileKey));
@@ -3987,7 +4012,6 @@ async function sendDecidedRedo(image: DecidedImage, comment: string, shown: Part
     toast(`Not recorded: ${(error as Error).message}`, "error");
     return render();
   }
-  onItsWay.delete(key);
   const written = (state.stepNotes[key] ?? "").trim();
   forgetNotes(key);
   if (state.redoOf === key) state.redoOf = undefined;
@@ -3997,6 +4021,7 @@ async function sendDecidedRedo(image: DecidedImage, comment: string, shown: Part
       `Redo asked for ${asset} with the note “${comment}”. The note was changed since, and was not sent: “${written}”`,
     );
   await refreshReview().catch(() => undefined);
+  onItsWay.delete(key);
   render();
 }
 
@@ -5541,19 +5566,28 @@ const designCount = (n: number) => `${n} ${n === 1 ? "design" : "designs"}`;
 
 const followsIn = (after: After | undefined) => (after === undefined ? "" : ` data-after="${esc(after ?? "")}"`);
 
+const named = (pick: PastPick) => `Design ${pick.design} of round ${pick.round}`;
+
+const startedWarning = (current: PastPick) =>
+  `${named(current)} already started ${current.started.join(", ")}. A new pick replaces it, stops its batch A if that would still draw, and keeps its outputs.`;
+
+function warningOfStartedWork(asset: string): string | undefined {
+  const current = state.steps?.assets.find(({ id }) => id === asset)?.picks?.[0];
+  return current?.started.length ? startedWarning(current) : undefined;
+}
+
 function pickHistory(asset: string, picks: PastPick[], busy: boolean): string {
   const [current] = picks;
   if (!current) return "";
-  const named = (pick: PastPick) => `Design ${pick.design} of round ${pick.round}`;
   const isCurrent = (pick: PastPick) => pick.round === current.round && pick.design === current.design;
   const items = picks
     .map(
       (pick, index) =>
-        `<li data-pick="${esc(pick.round)}/${pick.design}">${esc(named(pick))}${index === 0 ? " · leads" : ""}${isCurrent(pick) ? "" : ` <button class="btn" data-action="step-pick" data-round="${esc(pick.round)}" data-design="${pick.design}"${followsIn(state.steps?.assets.find((a) => a.id === asset)?.previews?.find(({ round }) => round === pick.round)?.after)} ${busy ? "disabled" : ""}>Restore</button>`}</li>`,
+        `<li data-pick="${esc(pick.round)}/${pick.design}">${esc(named(pick))}${index === 0 ? " · leads" : ""}${isCurrent(pick) ? "" : ` <button class="btn" data-action="step-pick" data-round="${esc(pick.round)}" data-design="${pick.design}"${followsIn(state.steps?.assets.find((a) => a.id === asset)?.previews?.[0]?.after)} ${busy ? "disabled" : ""}>Restore</button>`}</li>`,
     )
     .join("");
   const warning = current.started.length
-    ? `<p class="alert" data-pick-warning>${icon("alert", "sm")} ${esc(named(current))} already started ${esc(current.started.join(", "))}. A new pick replaces it, stops its batch A if that would still draw, and keeps its outputs.</p>`
+    ? `<p class="alert" data-pick-warning>${icon("alert", "sm")} ${esc(startedWarning(current))}</p>`
     : "";
   return `<div data-pick-history><p class="mono note">Picks of ${esc(asset)}, newest first</p><ul class="pick-history">${items}</ul>${warning}</div>`;
 }
@@ -7277,7 +7311,7 @@ async function pickDesign(
   holder: HTMLElement,
   clicked?: HTMLElement,
   unanswered: () => void = () => undefined,
-  overrules?: DecidedSince,
+  overrules?: { since: DecidedSince; replace: boolean },
 ): Promise<void> {
   const key = holder.dataset.step ?? "";
   const asset = holder.dataset.asset ?? "";
@@ -7298,8 +7332,8 @@ async function pickDesign(
       round,
       design,
       seen: clicked?.dataset.seen ? [clicked.dataset.seen] : undefined,
-      after: overrules ? followed(overrules) : followedByAPick(clicked),
-      replace: Boolean(overrules || holder.querySelector("[data-pick-warning]")),
+      after: overrules ? followed(overrules.since) : followedByAPick(clicked),
+      replace: overrules?.replace ?? Boolean(holder.querySelector("[data-pick-warning]")),
       restore: Boolean(clicked?.closest("[data-pick-history]")),
     });
     const res = await sendDecision(
@@ -7325,13 +7359,16 @@ async function pickDesign(
     if (isDecidedSince(answer)) {
       const since = { asset, last: answer.last };
       closePickOffer(asset);
+      await refreshReview();
+      const warning = warningOfStartedWork(asset);
       askAfterDecidedSince(toasts, {
+        warning,
         since: [since],
         yours: `Your pick of design ${design}`,
         anyway: `Pick design ${design} anyway`,
-        send: () => void pickDesign(holder, clicked, undefined, since),
+        send: () => void pickDesign(holder, clicked, undefined, { since, replace: warning !== undefined }),
       });
-      return await refreshReview();
+      return;
     }
     if (!res.ok && !answer.error)
       return offerToPickAgain(

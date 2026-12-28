@@ -821,6 +821,10 @@ describe("picking again after the pick fed a later stage", () => {
     );
     assert.deepEqual(await picksOf(base, "bowl"), ["r1/1 current"]);
 
+    const fromAnOldPage = await pickIn(base, "bowl", "r1", 2, { after: null });
+    const { code, last } = (await fromAnOldPage.json()) as { code: string; last: { comment: string } };
+    assert.deepEqual([fromAnOldPage.status, code, last.comment], [409, "decided-since", "picked design 1"]);
+
     const replaced = await pickIn(base, "bowl", "r1", 2, { replace: true });
     assert.equal(replaced.status, 200, await replaced.clone().text());
     assert.deepEqual(await startedOf(), ["r1/2: ", "r1/1: concept"]);

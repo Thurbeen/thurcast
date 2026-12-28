@@ -285,6 +285,7 @@ export const inbox = (config: Config): Inbox => readingManifestsOnce(() => readI
 
 function readInbox(config: Config): Inbox {
   const groups = new Map<string, InboxGroup>();
+  const lastDecision = lastDecisionsIn(config.store);
   const report = steps(config);
   const recorded = recordedSteps(report.assets);
   const labels = new Map(recorded.map(({ name, label }) => [name, label]));
@@ -298,7 +299,6 @@ function readInbox(config: Config): Inbox {
   };
   const decisions = new Set<string>();
   const modelled = modelledFrom(config);
-  const lastDecision = lastDecisionsIn(config.store);
   const forQa = new Set<string>();
   const drawnFromOf = report.runner ? drawnFromInRuns(config) : () => ({});
   const itemOf = (asset: Report["assets"][number], run: ReportRun, gate: ReportStep): InboxItem => ({

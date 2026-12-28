@@ -6,7 +6,7 @@ import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { extname, relative, resolve, sep } from "node:path";
 import { gzipSync } from "node:zlib";
 import { OWNER } from "../../core/src/decided-by.ts";
-import { DecidedSince, lastDecisionsIn } from "../../core/src/decided-since.ts";
+import { DecidedSince, type LastDecisions, lastDecisionsIn } from "../../core/src/decided-since.ts";
 import { inThePersonsName, type Said } from "../../core/src/said.ts";
 import { chosenBy } from "../../core/src/own-choice.ts";
 import { adapterReport } from "../../core/src/adapters.ts";
@@ -157,7 +157,10 @@ export const changesWithTheClock = ({ assets, rentals }: StepsReport): boolean =
   rentals.instances.some(({ state }) => state !== "deleted") ||
   assets.some(({ runs }) => runs.some(({ steps }) => steps.some(({ state }) => state === "running")));
 
-export const steps = (config: Config) => stepsOf(config, reportOf(config));
+export function steps(config: Config) {
+  const lastDecision = lastDecisionsIn(config.store);
+  return stepsOf(config, reportOf(config), lastDecision);
+}
 
 function scoresOf(config: Config, step: Step): { tries?: TryScores } {
   const scores =
@@ -177,9 +180,8 @@ function pictured(config: Config, asset: string): { picture?: string } {
   return picture ? { picture } : {};
 }
 
-function stepsOf(config: Config, report: StepsReport) {
+function stepsOf(config: Config, report: StepsReport, lastDecision: LastDecisions) {
   const url = withUrl(config);
-  const lastDecision = lastDecisionsIn(config.store);
   const starts = queueStarts(
     readHistory(config.store),
     report.assets.flatMap((asset) => asset.runs.flatMap((run) => run.steps)),
@@ -245,8 +247,8 @@ function nextRunsOfFailed(
   );
 }
 
-const withBatches = (config: Config, report: StepsReport, runnerWorks: boolean) => {
-  const shown = stepsOf(config, report);
+const withBatches = (config: Config, report: StepsReport, runnerWorks: boolean, lastDecision: LastDecisions) => {
+  const shown = stepsOf(config, report, lastDecision);
   const successors = madeAgainIn(report);
   const batches = batchStandings(shown, runnerWorks, heldIn(shown, config.store), successors);
   return { ...shown, batches, nextRuns: nextRunsOfFailed(shown, successors, report.maybe_made) };
@@ -254,7 +256,10 @@ const withBatches = (config: Config, report: StepsReport, runnerWorks: boolean) 
 
 const runnerWorksOn = (config: Config) => isHeld(runnerLockName(config.store));
 
-export const stepsAndBatches = (config: Config) => withBatches(config, reportOf(config), runnerWorksOn(config));
+export function stepsAndBatches(config: Config) {
+  const lastDecision = lastDecisionsIn(config.store);
+  return withBatches(config, reportOf(config), runnerWorksOn(config), lastDecision);
+}
 
 export function stepsAsked(config: Config, query: URLSearchParams) {
   const report = stepsAndBatches(config);

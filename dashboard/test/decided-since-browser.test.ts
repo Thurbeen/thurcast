@@ -4,8 +4,9 @@ import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { after, before, describe, test } from "node:test";
 import { addReference, editReference, readLibrary } from "../../core/src/references/library.ts";
-import { readReviews } from "../../core/src/runner/plan.ts";
+import { loadManifest, readReviews } from "../../core/src/runner/plan.ts";
 import { addBatch, batch, cli, makeWorld, stage, tempDir, type World } from "../../core/test/runner/support.ts";
+import { PROFILE } from "../../core/test-klein/support.ts";
 import { Browser, findChromium, markedPng, VIEWPORTS, type Viewport } from "./browser.ts";
 import { startDashboard } from "./dashboard-server.ts";
 
@@ -70,6 +71,30 @@ describe("a page that was opened before another decision", {
     await browser.until(CARD, "the other decision");
   };
 
+  const drawTheVase = () => {
+    const picture = join(tempDir("since-designs"), "design.png");
+    writeFileSync(picture, markedPng(64, 64));
+    const vase = { id: "vase", kind: "hero", brief: { prompt: "One vase", seed: 7 }, params: {} };
+    const copies = { "design-1.png": picture, "design-2.png": picture };
+    const preview = stage("preview", { gate: "owner", params: { files: [], copies } });
+    assert.equal(addBatch(world, batch(world, "previews-vase", [vase], [preview])).code, 0);
+    assert.equal(cli(world, "run").code, 0);
+  };
+  const conceptFromDesignOne = () => {
+    const file = "preview/r1/design-1.png";
+    const sha256 = loadManifest(world.store, "vase")?.rounds.r1?.stages.preview?.outputs[file] as string;
+    const fromDesignOne = {
+      id: "vase",
+      kind: "hero",
+      params: {},
+      inputs: { concept: { "preview/design-1.png": { file, sha256 } } },
+      approved: [{ stage: "preview", round: "r1" }],
+    };
+    const concept = stage("concept", { params: { files: ["seed-1.png"] } });
+    assert.equal(addBatch(world, batch(world, "a1-vase", [fromDesignOne], [concept])).code, 0);
+    assert.equal(cli(world, "run").code, 0);
+  };
+
   before(async () => {
     world = makeWorld();
     const picture = join(tempDir("since-pictures"), "picture.png");
@@ -79,9 +104,14 @@ describe("a page that was opened before another decision", {
     assert.equal(cli(world, "run").code, 0);
     const folder = tempDir("dashboard-old-page");
     writeFileSync(join(folder, "secret"), SECRET);
+    const rules = join(folder, "project.json");
+    writeFileSync(rules, JSON.stringify(PROFILE));
     const config = join(folder, "dashboard.json");
     const fleet = { command: ["fleet"], access: { secret_file: join(folder, "secret") } };
-    writeFileSync(config, JSON.stringify({ projects: [{ id: "demo", name: "Demo", store: world.store }], fleet }));
+    writeFileSync(
+      config,
+      JSON.stringify({ projects: [{ id: "demo", name: "Demo", store: world.store, project_config: rules }], fleet }),
+    );
     dashboard = await startDashboard(["--config", config], { env: world.env });
     browser = await Browser.launch(chromium as string);
     await browser.viewport(viewportOf("desktop"));
@@ -158,6 +188,25 @@ describe("a page that was opened before another decision", {
     assert.deepEqual(decided(asset).at(-1), ["redo", "thicker"]);
   });
 
+  test("a redo sent while the page closes, and refused, is told on the next visit with its note", async () => {
+    const asset = await openOne();
+    await elsewhere(asset, "approved");
+    await browser.evaluate(
+      `(() => { const real = window.fetch; window.fetch = (url, init) => { if (init?.method === 'POST' && String(url).includes('stage-reviews/bulk') && !String(url).includes('estimate')) { real(url, init); return new Promise(() => {}); } return real(url, init); }; })()`,
+    );
+    await browser.evaluate(
+      `(() => { const note = document.querySelector('.step-actions textarea'); note.value = 'a wider base'; note.dispatchEvent(new Event('input', { bubbles: true })); document.querySelector('[data-action=step-redo]').click(); })()`,
+    );
+    await browser.until("document.querySelector('dialog[open] .approve')", "the estimate");
+    await browser.evaluate("document.querySelector('dialog[open] .approve').click()");
+    await browser.until("document.querySelector('[data-held]')", "the redo to be held");
+    await sendNow();
+    await browser.open(`${dashboard.base}/p/demo/review`, "document.querySelector('.toast.error')");
+    const told = await browser.evaluate<string>("document.querySelector('.toast.error').textContent");
+    assert.match(told, /1 image was not recorded.*“a wider base”/);
+    assert.deepEqual(decided(asset), [["approved", ""]]);
+  });
+
   test("an idea that was changed elsewhere is shown as it is now, and the next press counts", async () => {
     const { id } = await addReference(world.store, { title: "Storm lamp", note: "Wet brass", by: "owner" });
     await browser.open(`${dashboard.base}/p/demo/ideas?idea=${id}`, "document.querySelector('.idea-panel')");
@@ -178,5 +227,32 @@ describe("a page that was opened before another decision", {
     await browser.evaluate(`${state("draft")}.click()`);
     await browser.until(`${state("draft")}.getAttribute('aria-pressed') === 'true'`, "the draft");
     assert.equal(readLibrary(world.store).find((idea) => idea.id === id)?.state, "draft");
+  });
+
+  test("a pick from an old page names the first pick, warns that it started work, and keeps the focus on the page", async () => {
+    drawTheVase();
+    const pick = (design: number) =>
+      `document.querySelector('.inbox-detail [data-asset="vase"] [data-action="step-pick"][data-design="${design}"]')`;
+    await browser.open(`${dashboard.base}/p/demo/review?asset=vase`, "document.querySelector('.inbox-detail')");
+    await browser.until(pick(2), "the designs");
+    const picked = await fetch(`${dashboard.base}/p/demo/api/designs/pick`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Origin: dashboard.base },
+      body: JSON.stringify({ asset: "vase", round: "r1", design: 1 }),
+    });
+    assert.equal(picked.status, 200, await picked.text());
+    conceptFromDesignOne();
+    await browser.evaluate(`${pick(2)}.click()`);
+    await browser.until("document.querySelector('dialog[open] .approve')", "the question");
+    await browser.evaluate("document.querySelector('dialog[open] .approve').click()");
+    await browser.until(CARD, "the first pick");
+    assert.match(
+      await browser.evaluate<string>(SAID),
+      /vase was approved by owner.*picked design 1.*already started concept/,
+    );
+    await browser.evaluate(`${buttonOn("Keep the approval")}.focus()`);
+    await press("Keep the approval");
+    assert.equal(await browser.evaluate("document.activeElement.tagName"), "MAIN");
+    assert.equal(decided("vase").length, 1);
   });
 });

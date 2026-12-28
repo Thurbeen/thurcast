@@ -14,7 +14,7 @@
 1. `thurcast sheet previews [ASSET...] [--round ROUND]` writes one PNG with a row per asset and a numbered cell per design, and prints its absolute path. Show that file in the chat. The legend in `cells` gives the round each design is in and the path of each original.
 2. Ask which design leads, naming a cell by its asset and number, as in "lantern 2". "The second one" must name an asset and a design: say what you understood.
 3. `thurcast estimate pick ASSET ROUND DESIGN` says what the pick would start and what it costs. Tell the person when it is not free.
-4. `thurcast gate pick ASSET ROUND DESIGN --seen VALUE` records the pick. VALUE is what `thurcast sheet previews` printed for that round. When rentals are off, or the project names no batch A template, the pick is recorded, no batch is queued, and the answer says why.
+4. `thurcast gate pick ASSET ROUND DESIGN --seen VALUE` records the pick. VALUE is what `thurcast sheet previews` printed for that round, before the person answered. Refused because another decision came `since it was shown`: tell the person what was picked and by whom, and ask. Never send the pick again on your own. When rentals are off, or the project names no batch A template, the pick is recorded, no batch is queued, and the answer says why.
 5. To change a pick that already started: `thurcast gate repick ASSET ROUND DESIGN --seen VALUE` stops the batch of the old pick and keeps its outputs. `thurcast gate restore ASSET ROUND DESIGN --seen VALUE` makes an earlier pick lead again.
 
 ## Redo a design with a change

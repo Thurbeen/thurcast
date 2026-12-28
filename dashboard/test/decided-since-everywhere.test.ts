@@ -13,10 +13,10 @@ import { controlOf } from "../src/config.ts";
 import { editEntry } from "../src/references.ts";
 import type { Refused } from "../src/review.ts";
 import { recordDecision } from "../src/review.ts";
-import { designPick, stageReview } from "../src/steps.ts";
+import { designPick, stageReview, steps } from "../src/steps.ts";
 import { currentOnThePage } from "../src/asset-current.ts";
 import { documentOf, fiveVersions, scopeOf, withAPerson } from "./asset-current-support.ts";
-import { answer, projectWithRules, refusal, shownNow, type Side, thurcast } from "./command-support.ts";
+import { answer, projectWithRules, refusal, shownIn, shownNow, type Side, thurcast } from "./command-support.ts";
 import { configFileOf, configOf } from "./replaced-store.ts";
 
 const CLI = join(import.meta.dirname, "..", "src", "launch.mjs");
@@ -137,6 +137,38 @@ test("a design picked on an old page is refused also when it would replace the p
   assert.equal(decisions(at).length, 1, "the same pick again is the same decision");
   await pick(2, { replace: true, after: lastIn(error)?.at });
   assert.equal(decisions(at).length, 2);
+});
+
+test("picks from two rounds are one choice: the second old page is told of the first pick", async () => {
+  const at = projectWithRules();
+  const { world } = at;
+  const drawnIn = (round: string) =>
+    batch(
+      world,
+      `previews-${round}`,
+      [{ id: "lantern", kind: "hero", brief: { prompt: `One lantern of ${round}`, seed: 7 }, params: {} }],
+      [stage("preview", { gate: "owner", params: { files: ["design-1.png", "design-2.png"], drawn_in: round } })],
+      { round },
+    );
+  for (const round of ["r1", "r2"]) {
+    assert.equal(addBatch(world, drawnIn(round)).code, 0);
+    assert.equal(cli(world, "run").code, 0);
+  }
+  const { config } = scopeOf(at);
+  const shown = shownIn(answer(at, "sheet", "previews", "lantern", "--round", "r1"), "preview", "r1");
+  await designPick(config, { asset: "lantern", round: "r2", design: 1, after: null });
+
+  const error = await refused(() => designPick(config, { asset: "lantern", round: "r1", design: 2, after: null }));
+  assert.deepEqual([error.details.code, lastIn(error)?.comment], ["decided-since", "picked design 1"]);
+  assert.match(
+    refusal(at, "gate", "pick", "lantern", "r1", "2", ...shown, ...PROPS).error,
+    /picked design 1.*since it was shown/,
+  );
+  const previews = steps(config).assets.find(({ id }) => id === "lantern")?.previews as unknown as {
+    after: string;
+  }[];
+  assert.deepEqual([...new Set(previews.map(({ after }) => after))], [lastIn(error)?.at]);
+  assert.equal(decisions(at).length, 1);
 });
 
 test("an image of the older decisions file is refused once when another decision came between", async () => {

@@ -41,9 +41,16 @@ function keepWords([first, ...others]: DecidedSince[]): string {
   return first?.last ? (KEPT[first.last.decision] ?? "Keep it") : "Leave it undecided";
 }
 
-type Asking = { since: DecidedSince[]; yours: string; note?: string; anyway: string; send: () => void };
+type Asking = {
+  since: DecidedSince[];
+  yours: string;
+  note?: string;
+  warning?: string;
+  anyway: string;
+  send: () => void;
+};
 
-export function askAfterDecidedSince(toasts: HTMLElement, { since, yours, note, anyway, send }: Asking) {
+export function askAfterDecidedSince(toasts: HTMLElement, { since, yours, note, warning, anyway, send }: Asking) {
   const card = document.createElement("div");
   card.className = "toast error decided-since";
   card.setAttribute("role", "group");
@@ -53,13 +60,15 @@ export function askAfterDecidedSince(toasts: HTMLElement, { since, yours, note, 
     .slice(0, MOST_NAMED)
     .map((each) => `<p><b>${esc(sentence(each))}</b></p>`)
     .join("")}${more > 0 ? `<p><b>And ${more} more.</b></p>` : ""}
-    <p>${esc(yours)} is not recorded.${note ? ` Your note is kept: “${esc(note)}”` : ""}</p>
+    <p>${esc(yours)} is not recorded.${note ? ` Your note is kept: “${esc(note)}”` : ""}</p>${warning ? `<p>${esc(warning)}</p>` : ""}
     <p class="decided-since-choice"><button type="button" class="btn" value="anyway">${esc(anyway)}</button><button type="button" class="btn ghost" value="keep">${esc(keepWords(since))}</button></p>`;
   card.addEventListener("mousedown", (event) => event.preventDefault());
   card.addEventListener("click", ({ target }) => {
     const pressed = target instanceof Element ? target.closest("button")?.value : undefined;
     if (!pressed) return;
+    const hadTheFocus = card.contains(document.activeElement);
     card.remove();
+    if (hadTheFocus) document.querySelector("main")?.focus({ preventScroll: true });
     if (pressed === "anyway") send();
   });
   toasts.append(card);

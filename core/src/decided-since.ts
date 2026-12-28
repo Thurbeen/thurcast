@@ -1,3 +1,4 @@
+import { PREVIEW_STAGE } from "./designs.ts";
 import type { Review } from "./documents.ts";
 import { Refusal } from "./runner/queue.ts";
 import { readReviews } from "./runner/review-log.ts";
@@ -38,9 +39,12 @@ export function refuseUnlessItFollows(asset: string, after: After | undefined, l
   });
 }
 
-const keyOf = ({ asset, round, stage }: Step) => JSON.stringify([asset, round, stage]);
+const choiceOf = ({ asset, round, stage }: Step) =>
+  JSON.stringify(stage === PREVIEW_STAGE ? [asset, stage] : [asset, round, stage]);
 
-export function lastDecisionsIn(store: string): (step: Step) => Review | undefined {
-  const last = new Map(readReviews(store).map((review) => [keyOf(review), review]));
-  return (step) => last.get(keyOf(step));
+export type LastDecisions = (step: Step) => Review | undefined;
+
+export function lastDecisionsIn(store: string): LastDecisions {
+  const last = new Map(readReviews(store).map((review) => [choiceOf(review), review]));
+  return (step) => last.get(choiceOf(step));
 }
