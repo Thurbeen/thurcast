@@ -6,7 +6,7 @@ import { cube, scratchFolder, writeGlb, writePng } from "../../core/test/mesh/sh
 import { batch, readManifestJson, stage } from "../../core/test/runner/support.ts";
 import { answer, emptyProject, fileOf, lines, refusal, shownNow, type Side } from "./command-support.ts";
 
-type Added = { round: string; still_asks?: string };
+type Added = { round: string; still_asks?: string; approving_settles_it?: boolean };
 type Status = { waiting: { asset: string; round: string; stage: string }[] };
 
 const outside = scratchFolder();
@@ -63,7 +63,7 @@ describe("a model added again with a picture file of its own", () => {
     const added = answer<Added>(at, ...(await newModel()), "--picture", picture());
     assert.deepEqual(asked(), [`${added.round}/game`, "r1/concept"].sort());
     assert.equal(sourceOf(added.round), undefined);
-    assert.equal(added.still_asks, "r1/concept");
+    assert.deepEqual([added.still_asks, added.approving_settles_it], ["r1/concept", true]);
     assert.match(
       lines(at, ...(await newModel()), "--picture", picture()),
       /r1\/concept still asks by itself, and approving this model settles it/,
@@ -103,18 +103,29 @@ test("a first model keeps the picture that the caller names, also when a newer p
   assert.deepEqual(asked(), [`${added.round}/game`, "r2/concept"].sort());
 });
 
-test("designs that wait for a pick, and a step without a picture, cannot be named", async () => {
+test("a preview of several designs, and a step without a picture, cannot be named", async () => {
   at = emptyProject();
   draw("r1", "preview", ["design-1.png", "design-2.png"]);
   const named = async (step: string) =>
     refusal(at, ...(await newModel()), "--picture", picture(), "--made-from", step).error;
-  assert.match(await named("r1/preview"), /pick one of the designs/);
+  assert.match(await named("r1/preview"), /holds several designs/);
   const manifest = readManifestJson(at.world, ASSET);
   const made = manifest.rounds.r1?.stages.preview;
   assert.ok(made);
   made.outputs = {};
   writeFileSync(join(at.world.store, ASSET, "manifest.json"), JSON.stringify(manifest));
   assert.match(await named("r1/preview"), /takes ROUND\/STAGE of a picture/);
+});
+
+test("a model of an older picture does not claim to settle the newer one", async () => {
+  at = emptyProject();
+  draw("r1", "concept", ["concept.png"]);
+  draw("r2", "concept", ["concept.png"]);
+  const oldPicture = join(at.world.store, ASSET, "concept", "r1", "concept.png");
+  const added = answer<Added>(at, ...(await newModel()), "--picture", oldPicture);
+  assert.deepEqual([added.still_asks, added.approving_settles_it], ["r2/concept", false]);
+  answer(at, "review", "approve", ASSET, added.round, "game", ...shownNow(at, ASSET, "game"));
+  assert.deepEqual(asked(), ["r2/concept"]);
 });
 
 test("a picture whose file is gone is not said to ask", async () => {
