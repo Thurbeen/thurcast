@@ -96,7 +96,7 @@ function pictureNamed(store: string, asset: string, named: string): StepOfRound 
     throw new Refusal(`--made-from takes ROUND/STAGE of a picture of ${asset}, and ${named} is none`);
   if (needsAPick({ stage, outputs: record.outputs }))
     throw new Refusal(
-      `--made-from ${named} holds several designs of ${asset}: name the picture that was drawn from the picked one`,
+      `--made-from ${named} holds several designs of ${asset}: name a picture that was drawn from one of them, or leave --made-from out`,
     );
   return { round, stage };
 }

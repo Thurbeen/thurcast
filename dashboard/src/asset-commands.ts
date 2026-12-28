@@ -8,7 +8,9 @@ import { NAME } from "../../core/src/compat.ts";
 import { kindOf } from "../../core/src/project/index.ts";
 import { refusingInWords } from "../../core/src/references/create.ts";
 import { sha256Of } from "../../core/src/references/library.ts";
-import { isSameStep } from "../../core/src/two-decisions.ts";
+import { loadManifest } from "../../core/src/runner/plan.ts";
+import { coveringVersion } from "../../core/src/two-decisions.ts";
+import { versionsOf } from "../../core/src/versions.ts";
 import { ADDED_MODEL_STAGE, isResultType, RESULT_TYPES, type ResultType } from "../../core/src/result-type.ts";
 import { isHeld, runnerLockName } from "../../core/src/runner/lock.ts";
 import { agentNamed, COMMAND_LINE_AGENT } from "../../core/src/run-starter.ts";
@@ -194,13 +196,14 @@ type Added = {
 type StillAsks = { still_asks: string; approving_settles_it: boolean };
 
 function pictureThatStillAsks(store: string, asset: string, round: string): StillAsks | undefined {
-  const asked = askedOfAPerson(store, [asset]);
-  const picture = asked.find(({ group, missing }) => group === "2d" && !missing);
+  const picture = askedOfAPerson(store, [asset]).find(({ group, missing }) => group === "2d" && !missing);
   if (!picture) return undefined;
-  const settles = asked.find((item) => item.group === "3d" && item.round === round)?.settles ?? [];
+  const manifest = loadManifest(store, asset);
+  const model = { round, stage: ADDED_MODEL_STAGE };
   return {
     still_asks: `${picture.round}/${picture.stage}`,
-    approving_settles_it: settles.some(isSameStep(picture)),
+    approving_settles_it:
+      manifest !== undefined && coveringVersion(versionsOf(manifest), [model], picture) !== undefined,
   };
 }
 

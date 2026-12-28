@@ -2,9 +2,10 @@ import assert from "node:assert/strict";
 import { rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { beforeEach, describe, test } from "node:test";
+import { keepVersion } from "../../core/src/current-version.ts";
 import { cube, scratchFolder, writeGlb, writePng } from "../../core/test/mesh/shapes.ts";
 import { batch, readManifestJson, stage } from "../../core/test/runner/support.ts";
-import { answer, emptyProject, fileOf, lines, refusal, shownNow, type Side } from "./command-support.ts";
+import { answer, emptyProject, fileOf, lines, refusal, shownIn, shownNow, type Side } from "./command-support.ts";
 
 type Added = { round: string; still_asks?: string; approving_settles_it?: boolean };
 type Status = { waiting: { asset: string; round: string; stage: string }[] };
@@ -126,6 +127,20 @@ test("a model of an older picture does not claim to settle the newer one", async
   assert.deepEqual([added.still_asks, added.approving_settles_it], ["r2/concept", false]);
   answer(at, "review", "approve", ASSET, added.round, "game", ...shownNow(at, ASSET, "game"));
   assert.deepEqual(asked(), ["r2/concept"]);
+});
+
+test("a model beside a kept version says that its approval closes the picture of that version", async () => {
+  at = emptyProject();
+  draw("r1", "concept", ["concept.png"]);
+  draw("r1", "render", ["render.png"]);
+  const concept = join(at.world.store, ASSET, "concept", "r1", "concept.png");
+  answer(at, ...(await newModel()), "--picture", concept);
+  keepVersion(at.world.store, ASSET, { version: 1, kept_by: "owner", was: 1 });
+  const added = answer<Added>(at, ...(await newModel()), "--picture", picture());
+  assert.deepEqual([added.still_asks, added.approving_settles_it], ["r1/render", true]);
+  const { sheet } = answer<{ sheet: unknown }>(at, "asset", "compare", ASSET, "1", "2");
+  answer(at, "review", "approve", ASSET, added.round, "game", ...shownIn(sheet, "game", added.round));
+  assert.ok(!asked().includes("r1/render"));
 });
 
 test("a picture whose file is gone is not said to ask", async () => {
