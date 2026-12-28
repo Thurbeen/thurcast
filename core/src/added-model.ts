@@ -4,6 +4,7 @@ import { parseBatch } from "./documents.ts";
 import { inspectImage } from "./references/images.ts";
 import { bytesOf, copied, keepCopies, type Pinned, pinsOf } from "./pinned-copies.ts";
 import { ADDED_MODEL_STAGE } from "./result-type.ts";
+import { isAPicture, type StepOfRound } from "./two-decisions.ts";
 import { loadManifest } from "./runner/plan.ts";
 import { assertRunnerStore, nextBatchName, readQueue, Refusal } from "./runner/queue.ts";
 import type { Batch } from "./runner/schema.ts";
@@ -84,6 +85,15 @@ function refuseTheSameFiles(store: string, asset: string, given: Record<string, 
   if (waiting) throw new Refusal(`this model and its render are already queued for ${asset}: ${waiting.batch.name}`);
 }
 
+function pictureNamed(store: string, asset: string, named: string): StepOfRound {
+  const [round = "", stage = "", ...more] = named.split("/");
+  const rounds = new Map(Object.entries(loadManifest(store, asset)?.rounds ?? {}));
+  const record = new Map(Object.entries(rounds.get(round)?.stages ?? {})).get(stage);
+  if (more.length || !record || !isAPicture(stage, record))
+    throw new Refusal(`--made-from takes ROUND/STAGE of a picture of ${asset}, and ${named} is none`);
+  return { round, stage };
+}
+
 export type FinishedModel = {
   asset: string;
   kind: string;
@@ -91,16 +101,18 @@ export type FinishedModel = {
   model: string;
   still: string;
   picture?: string | PinnedFile;
+  madeFrom?: string | undefined;
   madeWith?: string | undefined;
   licence?: string | undefined;
 };
 
 export async function addedModelBatch(
   store: string,
-  { asset, kind, project, model, still, picture, madeWith, licence }: FinishedModel,
+  { asset, kind, project, model, still, picture, madeFrom, madeWith, licence }: FinishedModel,
 ): Promise<{ batch: Batch; keepFiles: () => void }> {
   assertRunnerStore(store);
   assertAssetName(asset);
+  const source = madeFrom === undefined ? undefined : pictureNamed(store, asset, madeFrom);
   const given: Record<string, Pinned> = {
     "model.glb": modelAt(model),
     [`still${extname(still).toLowerCase()}`]: await pictureAt(still),
@@ -137,7 +149,7 @@ export async function addedModelBatch(
         {
           id: asset,
           kind,
-          params: {},
+          params: source ? { [ADDED_MODEL_STAGE]: { made_from_picture: source } } : {},
           inputs: { [ADDED_MODEL_STAGE]: pinsOf(given) },
         },
       ],

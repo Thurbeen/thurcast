@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
+import { askedOfAPerson } from "../../core/src/asked-steps.ts";
 import type { Origin } from "../../core/src/attached.ts";
 import { addedModelBatch } from "../../core/src/added-model.ts";
 import { fileIn, placeOf } from "../../core/src/bulk.ts";
@@ -185,9 +186,18 @@ type Added = {
   round: string;
   stage: string;
   has_picture: boolean;
+  still_asks?: string;
   state: "waiting for you" | "queued";
   next: string;
 };
+
+function pictureThatStillAsks(store: string, asset: string): { still_asks?: string } {
+  const picture = askedOfAPerson(store, [asset]).find(({ group }) => group === "2d");
+  return picture ? { still_asks: `${picture.round}/${picture.stage}` } : {};
+}
+
+const stillAsksText = (step: string) =>
+  `\n${step} still asks by itself: when a model was made from it, say so with --made-from ${step}`;
 
 const addModel: Command["run"] = async ({ args, values, scope }): Promise<Added> => {
   const { config, agentTask } = scope();
@@ -195,6 +205,8 @@ const addModel: Command["run"] = async ({ args, values, scope }): Promise<Added>
   const [asset, model] = args as [string, string];
   const still =
     values.still ?? wrongUsage("asset add-model needs --still RENDER.png: a render of the model, kept with it");
+  if (values["made-from"] && !values.picture)
+    wrongUsage("--made-from goes with --picture FILE: it names the picture of the asset that FILE comes from");
   const picture = values.picture ? resolve(values.picture) : pinnedPicture(config, asset);
   const { batch, keepFiles } = await addedModelBatch(store, {
     asset,
@@ -203,6 +215,7 @@ const addModel: Command["run"] = async ({ args, values, scope }): Promise<Added>
     model: resolve(model),
     still: resolve(still),
     picture,
+    madeFrom: values["made-from"],
     madeWith: values["made-with"],
     licence: values.licence,
   });
@@ -224,6 +237,7 @@ const addModel: Command["run"] = async ({ args, values, scope }): Promise<Added>
   if (problem) throw new Refusal(problem);
   return {
     ...added,
+    ...pictureThatStillAsks(store, asset),
     state: "waiting for you",
     next: commandIn(scope(), `review approve ${asset} ${batch.round} ${ADDED_MODEL_STAGE}`),
   };
@@ -299,9 +313,9 @@ export const ASSET_COMMANDS: Record<string, Command> = {
   },
   "asset add-model": {
     usage: "asset add-model ASSET MODEL.glb",
-    help: "add a finished .glb made elsewhere as the 3D result of ASSET, to review like any other: --still RENDER.png is a render kept with the model, while the lists show the preview Thurcast draws, --picture FILE the picture it was made from, by default the current one of the asset, --kind KIND is needed for an asset that is not in the project yet, and --made-with TEXT and --licence TEXT record what made it and under which licence; the files are copied, and nothing is rented",
+    help: "add a finished .glb made elsewhere as the 3D result of ASSET, to review like any other: --still RENDER.png is a render kept with the model, while the lists show the preview Thurcast draws, --picture FILE the picture it was made from, by default the current one of the asset, --made-from ROUND/STAGE names the picture of the asset that FILE comes from, such as for a cutout, so that both are one decision, --kind KIND is needed for an asset that is not in the project yet, and --made-with TEXT and --licence TEXT record what made it and under which licence; the files are copied, and nothing is rented",
     run: addModel,
-    line: ({ asset, state, next, has_picture }: Added) =>
-      `${asset}: the model is added, ${state}${has_picture ? "" : ", with no picture linked"}\nnext: ${next}`,
+    line: ({ asset, state, next, has_picture, still_asks }: Added) =>
+      `${asset}: the model is added, ${state}${has_picture ? "" : ", with no picture linked"}${still_asks ? stillAsksText(still_asks) : ""}\nnext: ${next}`,
   },
 };

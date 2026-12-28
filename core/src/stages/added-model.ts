@@ -3,6 +3,8 @@ import { join } from "node:path";
 import { NAME } from "../compat.ts";
 import type { JobResult } from "../documents.ts";
 import { JobFailure, type JobRun } from "../runner/transport.ts";
+import { withSource } from "../source-picture.ts";
+import type { StepOfRound } from "../two-decisions.ts";
 
 const isAPicture = (name: string) => name.startsWith("picture.");
 
@@ -18,7 +20,7 @@ export async function addedModel({ dir, job }: JobRun): Promise<JobResult> {
     job_key: job.job_key,
     status: "ok",
     outputs: Object.fromEntries(kept.map(([name, { sha256 }]) => [name, sha256])),
-    metrics: {},
+    metrics: withSource({}, job.params.made_from_picture as StepOfRound | undefined),
     model_revision: null,
     tool_versions: {},
   };

@@ -16,10 +16,10 @@
 
 ## Add a model made elsewhere
 
-`thurcast asset add-model ASSET MODEL.glb --still RENDER.png [--picture PICTURE] [--kind KIND] [--made-with TEXT] [--licence TEXT]`
+`thurcast asset add-model ASSET MODEL.glb --still RENDER.png [--picture PICTURE] [--made-from ROUND/STAGE] [--kind KIND] [--made-with TEXT] [--licence TEXT]`
 
 - It copies the files, changes nothing in the source and rents nothing. The model becomes a 3D result of ASSET that waits for the person's review, and the answer gives the command that approves it.
-- `--still` is a render kept with the model; the lists show the preview Thurcast draws. `--picture` is the picture it was made from; without it, the picture of the current version of ASSET is linked. `--kind` is needed only when ASSET is not in the project yet.
+- `--still` is a render kept with the model; the lists show the preview Thurcast draws. `--picture` is the picture it was made from; without it, the picture of the current version of ASSET is linked. When PICTURE is a changed copy of a picture of ASSET, such as a cutout, name that picture with `--made-from ROUND/STAGE`: then the person decides on both at once. Pass it only when you know it. When the answer holds `still_asks`, that picture waits by itself. `--kind` is needed only when ASSET is not in the project yet.
 - `--made-with` and `--licence` record what made the model and its licence. Pass only what the person told you; without them the record says only that it was made outside.
 - The `.glb` must hold its textures and must not be packed with Draco, Meshopt or KTX2.
 - While a run works on the store, the answer says `queued` and gives the `batch run` command to use once that run is over.
