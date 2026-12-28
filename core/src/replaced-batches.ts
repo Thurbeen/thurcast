@@ -28,6 +28,7 @@ export type Judged = {
   takesTheCurrent?: boolean;
   isLost?: boolean;
   isOfferedInAnyCase?: true;
+  isMadeOnceMore?: boolean;
 };
 export type Successor = FinishedBy & { maybe_by?: string[] };
 export type Known = {
@@ -263,6 +264,11 @@ export function judgeBatches({ assets }: { assets: AssetRuns[] }, store: string,
       heldBy || assets.some(({ id, runs }) => runs.some((run) => run.batch === batch && mayBeStarted(id, run, known)));
     if (!isJudged) continue;
     const batchTried = lastTried(runsOfBatch.flatMap((run) => stagesOf(run).filter((step) => !isAccepted(run, step))));
+    const isStopped = runsOfBatch.some((run) => run.stop !== undefined || run.state === "stopped");
+    const waitsForARelease = (run: Run, { state, cut_short, needs = [] }: Step): boolean =>
+      !isStopped &&
+      ((state === "stopped" && !cut_short) ||
+        stagesOf(run).some((step) => needs.includes(step.stage) && waitsForARelease(run, step)));
     const jobs = assets.flatMap((asset) =>
       asset.runs
         .filter((run) => run.batch === batch)
@@ -279,11 +285,16 @@ export function judgeBatches({ assets }: { assets: AssetRuns[] }, store: string,
                 heldBy?.find((maker) => asset.runs.includes(maker)),
               ),
             )
-            .map((job) => ({
-              ...job,
-              counts:
-                isARedoAskedForSince(job.missing) || (known.wouldStart?.(batch, asset.id, job.missing.stage) ?? true),
-            })),
+            .map((job) => {
+              const step = [batch, asset.id, job.missing.stage] as const;
+              const counts = isARedoAskedForSince(job.missing) || (known.wouldStart?.(...step) ?? true);
+              const isMadeOnceMore =
+                job.outcome === "made" &&
+                counts &&
+                !waitsForARelease(run, job.missing) &&
+                !known.hasAResultToCollect?.(...step);
+              return { ...job, counts, isMadeOnceMore };
+            }),
         ),
     );
     const left = jobs.filter(({ counts }) => counts);

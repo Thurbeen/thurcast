@@ -56,6 +56,7 @@ import { readingManifestsOnce } from "./store.ts";
 import { type Work, workOf } from "./same-work.ts";
 import { gatesOf } from "./asked-steps.ts";
 import { NO_PICTURES, picturesOfAsset } from "./current-picture.ts";
+import { type AskedAgain, askedAgainByARelease } from "./asked-again.ts";
 import { releasedBatches } from "./runner/hold.ts";
 import { type MaybeMade, maybeMadeOf } from "./maybe-made.ts";
 import { stepsARunWouldStart } from "./would-start.ts";
@@ -232,6 +233,7 @@ type Context = {
   findings: ReturnType<typeof readFindings>["findings"];
   notes: Map<StageRecord, string | undefined>;
   asksRedo: (plan: StagePlan) => boolean;
+  isAskedAgain: (batch: string, jobKey: string) => ReturnType<AskedAgain>;
   store: string;
   rentals: RentalInstance[];
   ahead: Map<string, number>;
@@ -342,7 +344,7 @@ const MADE_A_RESULT = new Set(["thurcast.stage.produced", "thurcast.stage.checke
 function lastTries(events: RecordedEvent[]): Map<string, { at: string; madeNothing: boolean }> {
   return new Map(
     events
-      .filter(({ type }) => type.startsWith("thurcast.stage."))
+      .filter(({ type }) => type.startsWith("thurcast.stage.") && type !== "thurcast.stage.stopped")
       .map(({ type, data, at }) => [
         JSON.stringify([data.batch, data.asset, data.stage]),
         { at, madeNothing: !MADE_A_RESULT.has(type) },
@@ -428,13 +430,15 @@ function stageStep(plan: StagePlan, plans: StagePlan[], worker: string, context:
     const progress = jobKey ? readProgress(context.store, jobKey) : undefined;
     return { ...base, ...empty, ...known, state: "running", detail: "running", ...(progress ? { progress } : {}) };
   }
+  const asked = context.isAskedAgain(plan.batch.name, previous?.job_key ?? plan.key);
+  const isAskedForAnew = previous ? !cutShort && (previous.state !== "queued" || asked !== false) : asked === true;
   const ahead = context.ahead.get(plan.key);
   return {
     ...base,
     ...empty,
     round: plan.round,
     state: "queued",
-    ...(previous && !cutShort ? { asks_redo: true as const } : {}),
+    ...(isAskedForAnew ? { asks_redo: true as const } : {}),
     ...(ahead === undefined ? {} : { ahead }),
     detail: plan.redo ? `redo of ${plan.redo.of}: ${plan.redo.comment}` : "ready to run",
   };
@@ -666,9 +670,23 @@ function readSteps(
   const allPlans = new Map(readable.map((entry) => [entry, planBatch(store, entry.batch, manifests, decisions)]));
   const plansByEntry = new Map(entries.map((entry) => [entry, refusals.get(entry) ? [] : (allPlans.get(entry) ?? [])]));
   const events = readEvents(store);
+  const queuedAt = new Map(entries.map(({ batch, added_at }) => [batch.name, added_at]));
+  const eventsSinceQueued = events.filter(({ data, at }) => at >= (queuedAt.get(String(data.batch)) ?? ""));
+  const eventsOf = eventsByJob(events);
+  const released = releasedBatches(eventsSinceQueued);
+  const jobKeysShownNow = new Map(
+    [...allPlans].map(([{ batch }, plans]) => [
+      batch.name,
+      new Set(
+        plans.flatMap((plan) => (plan.kind === "runnable" ? [plan.key, plan.previous?.job_key ?? plan.key] : [])),
+      ),
+    ]),
+  );
+  const askedAgain = askedAgainByARelease(events, jobKeysShownNow);
+  const tries = lastTries(eventsSinceQueued);
   const context: Context = {
     store,
-    eventsOf: eventsByJob(events),
+    eventsOf,
     reviews,
     findings: onlyWhatWasMade ? [] : readFindings(store).findings,
     asksRedo: ({ batch, asset, stage }) =>
@@ -677,6 +695,7 @@ function readSteps(
         const decision = record?.run?.batch === batch.name ? decisions.get(record) : undefined;
         return decision?.state === "redo" && !decision.answeredBy;
       }),
+    isAskedAgain: (batch, jobKey) => askedAgain(batch, jobKey, queuedAt.get(batch) ?? ""),
     notes: new Map([...decisions].map(([record, decision]) => [record, decision.note])),
     rentals: rentals.instances,
     alive: { runnerWorks: !byItsRunner && runnerWorked(), machines: rentals.instances, now },
@@ -759,13 +778,9 @@ function readSteps(
   );
   const waits = readWaits(store).filter((wait) => !over.has(wait.batch));
   const gateOf = gatesOf(entries.map(({ batch }) => ({ batch, plans: [] })));
-  const queuedAt = new Map(entries.map(({ batch, added_at }) => [batch.name, added_at]));
-  const eventsSinceQueued = events.filter(({ data, at }) => at >= (queuedAt.get(String(data.batch)) ?? ""));
-  const released = releasedBatches(eventsSinceQueued);
   const planAt = new Map(
     [...allPlans.values()].flat().map((plan) => [JSON.stringify([plan.batch.name, plan.asset, plan.stage]), plan]),
   );
-  const tries = lastTries(eventsSinceQueued);
   const refusedAMachine = stepsRefusedAMachine(eventsSinceQueued);
   const plansOfEach = Map.groupBy([...allPlans.values()].flat(), ({ batch, asset }) =>
     JSON.stringify([batch.name, asset]),

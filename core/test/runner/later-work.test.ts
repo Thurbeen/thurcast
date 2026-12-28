@@ -1,12 +1,13 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { readFileSync, writeFileSync } from "node:fs";
+import { readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, test } from "node:test";
 import { keepVersion } from "../../src/current-version.ts";
 import { loadManifest } from "../../src/runner/plan.ts";
 import { versionsOf } from "../../src/versions.ts";
 import { goOn } from "../../src/waiting-pictures.ts";
+import { recordReview } from "../../src/runner/reviews.ts";
 import { stepsReport } from "../../src/steps.ts";
 import {
   creations,
@@ -732,22 +733,26 @@ describe("each later result and each missing job is judged by itself", () => {
     refusesOld(world, /all it has left to run was made by newer/);
   });
 
+  const heldUntil = (world: World) => join(world.store, "..", "go");
+  const held = (world: World, step: string) =>
+    stage(step, { params: { files: ["a.glb"], hold_until_file: heldUntil(world) } });
+  const killDuring = async (world: World, name: string) => {
+    const before = started(world).length;
+    const runner = cliStart(world, "run", "--batch", name);
+    await until(() => started(world).length === before + 1, "the job to start");
+    runner.child.kill("SIGKILL");
+    await runner.exited;
+    process.kill(workerNotes(world).at(-1)?.pid ?? 0, "SIGKILL");
+  };
+  const letTheHeldRun = (world: World) => writeFileSync(heldUntil(world), "");
+
   test("a shared job that was cut short in another batch is no redo that a person asked for", async () => {
     const world = makeWorld();
-    const release = join(world.store, "..", "go");
-    const held = (step: string) => stage(step, { params: { files: ["a.glb"], hold_until_file: release } });
-    const killDuring = async (name: string, stages: Stages) => {
-      queue(world, name, ["lantern"], stages);
-      const before = started(world).length;
-      const runner = cliStart(world, "run", "--batch", name);
-      await until(() => started(world).length === before + 1, "the job to start");
-      runner.child.kill("SIGKILL");
-      await runner.exited;
-      process.kill(workerNotes(world).at(-1)?.pid ?? 0, "SIGKILL");
-    };
-    await killDuring("old", [held("hull"), held("sculpt")]);
-    await killDuring("shares-it", [held("sculpt")]);
-    writeFileSync(release, "");
+    queue(world, "old", ["lantern"], [held(world, "hull"), held(world, "sculpt")]);
+    await killDuring(world, "old");
+    queue(world, "shares-it", ["lantern"], [held(world, "sculpt")]);
+    await killDuring(world, "shares-it");
+    letTheHeldRun(world);
     make(world, "newer", ["lantern"], [made("hull"), made("sculpt")]);
     refusesOld(world, /all it has left to run was made by newer/);
   });
@@ -807,56 +812,527 @@ describe("each later result and each missing job is judged by itself", () => {
     assert.equal(report.maybe_made?.old, undefined);
   });
 
+  const approveSeed = (world: World, seed: number, stages: Stages, workers = {}) => {
+    const { assets: _, ...template } = batch(world, "b", [], stages);
+    const path = join(world.store, "..", "template.json");
+    writeFileSync(path, JSON.stringify({ ...template, workers: { ...template.workers, ...workers } }));
+    const choice = ["--seed", String(seed), "--comment", "ok"];
+    const { code, stderr } = cli(world, "gate-2", "approve", "lantern", "drawn", path, ...choice);
+    assert.equal(code, 0, stderr);
+  };
+  const draw = (world: World) =>
+    make(
+      world,
+      "drawn",
+      ["lantern"],
+      [stage("cutout", { gate: "owner", params: { files: ["seed-1.cutout.png", "seed-2.cutout.png"] } })],
+    );
+  const isOffered = (world: World, name: string) => stepsReport(world.store).made_again[name] === undefined;
+
   test("a batch queued again under its name does not take over the tries of the one it replaced", () => {
     const world = makeWorld();
-    const drawn = stage("cutout", { gate: "owner", params: { files: ["seed-1.cutout.png", "seed-2.cutout.png"] } });
-    make(world, "drawn", ["lantern"], [drawn]);
-    const template = join(world.store, "..", "template.json");
-    const approveSeed = (seed: number, params: object) => {
-      const shape = { ...batch(world, "b", [], [stage("shape", { params: { files: ["a.glb"], ...params } })]) };
-      const { assets: _, ...withoutAssets } = shape;
-      writeFileSync(template, JSON.stringify(withoutAssets));
-      const choice = ["--seed", String(seed), "--comment", "ok"];
-      const { code, stderr } = cli(world, "gate-2", "approve", "lantern", "drawn", template, ...choice);
-      assert.equal(code, 0, stderr);
-    };
-    approveSeed(1, { fail: "no luck" });
+    draw(world);
+    approveSeed(world, 1, [failing("shape")]);
     run(world, "b-lantern");
-    approveSeed(2, {});
+    approveSeed(world, 2, [made("shape")]);
     make(world, "newer", ["lantern"], [made("shape")]);
-    assert.equal(stepsReport(world.store).made_again["b-lantern"], undefined);
+    assert.ok(isOffered(world, "b-lantern"));
     const had = started(world).length;
     assert.equal(run(world, "b-lantern").code, 0);
     assert.equal(started(world).length, had + 1);
   });
 
-  test("a result left on this computer does not make the same job free on a rented machine", async (t) => {
+  test("a batch queued again under its name does not take over the release of the one it replaced", () => {
+    const world = makeWorld();
+    draw(world);
+    approveSeed(world, 1, [made("shape")]);
+    assert.equal(cli(world, "stop", "--batch", "b-lantern", "--reason", "not yet").code, 0);
+    assert.equal(cli(world, "resume", "--batch", "b-lantern").code, 0);
+    approveSeed(world, 2, [made("shape")]);
+    make(world, "newer", ["lantern"], [made("shape")]);
+    assert.ok(isOffered(world, "b-lantern"));
+  });
+
+  test("a batch queued again under its name does not take over a refused machine of the one it replaced", async (t) => {
     const world = rentalWorld();
-    const release = join(world.store, "..", "go");
-    const breaks = await startProvider(t, { cut_transfers: 1000 });
-    writeSettings(world, enabled(breaks, { prices: { [RTX_4090]: PRICE_PER_HOUR } }));
-    const params = { files: ["a.glb"], hold_until_file: release, seed: 1 };
-    const { tool, variants } = fakeWorker(world);
-    const gpu = { ...rentedWorker(), tool, variants };
-    const rents = batch(world, "old", ["lantern"], [stage("sculpt", { worker: "gpu", placement: "rented", params })], {
-      round: "old",
-      workers: { gpu },
-    });
-    assert.equal(addBatch(world, rents).code, 0);
-    run(world, "old");
     const provider = await startProvider(t);
-    writeSettings(world, enabled(provider, { prices: { [RTX_4090]: PRICE_PER_HOUR } }));
+    writeSettings(world, enabled(provider, { prices: { [RTX_4090]: PRICE_PER_HOUR }, agentCap: 0 }));
+    draw(world);
+    const rented = [made("shape", { worker: "gpu", placement: "rented" })];
+    approveSeed(world, 1, rented, { gpu: rentedWorker() });
+    run(world, "b-lantern");
+    assert.match(readFileSync(join(world.store, "_pipeline", "events.jsonl"), "utf8"), /rental\.refused/);
+    approveSeed(world, 2, rented, { gpu: rentedWorker() });
+    make(world, "newer", ["lantern"], [made("shape")]);
+    assert.ok(isOffered(world, "b-lantern"));
+    assert.equal(creations(await provider.state()).length, 0);
+  });
+
+  const leaveAResult = async (world: World, params: { hold_until_file: string }) => {
     queue(world, "local", ["lantern"], [stage("sculpt", { params })]);
+    const before = started(world).length;
     const runner = cliStart(world, "run", "--batch", "local");
-    await until(() => started(world).length === 1, "the job to start");
+    await until(() => started(world).length === before + 1, "the job to start");
     runner.child.kill("SIGKILL");
     await runner.exited;
-    writeFileSync(release, "");
+    writeFileSync(params.hold_until_file, "");
     await until(() => workerNotes(world).some(({ event }) => event === "end"), "the worker to end");
-    make(world, "other", ["lantern"], [made("hull")]);
-    make(world, "newer", ["lantern"], [made("hull"), made("sculpt")]);
+  };
+
+  for (const { where, placement } of [
+    { where: "on a rented machine", placement: "rented" as const },
+    { where: "behind a service", placement: "local" as const },
+  ])
+    test(`a result left on this computer does not make the same job free ${where}`, async (t) => {
+      const world = rentalWorld();
+      const breaks = await startProvider(t, { cut_transfers: 1000 });
+      writeSettings(world, enabled(breaks, { prices: { [RTX_4090]: PRICE_PER_HOUR } }));
+      const params = { files: ["a.glb"], hold_until_file: join(world.store, "..", "go"), seed: 1 };
+      const local = fakeWorker(world);
+      const other =
+        placement === "rented"
+          ? { ...rentedWorker(), ...local }
+          : { ...local, transport: { kind: "http" as const, url: "http://127.0.0.1:9" } };
+      const old = batch(world, "old", ["lantern"], [stage("sculpt", { worker: "other", placement, params })], {
+        round: "old",
+        workers: { other },
+      });
+      assert.equal(addBatch(world, old).code, 0);
+      run(world, "old");
+      const provider = await startProvider(t);
+      writeSettings(world, enabled(provider, { prices: { [RTX_4090]: PRICE_PER_HOUR } }));
+      await leaveAResult(world, params);
+      make(world, "other", ["lantern"], [made("hull")]);
+      make(world, "newer", ["lantern"], [made("hull"), made("sculpt")]);
+      refusesOld(world, /all it has left to run was made by newer/);
+      assert.equal(creations(await provider.state()).length, 0);
+    });
+
+  const stopAndResume = (world: World, name: string) => {
+    assert.equal(cli(world, "stop", "--batch", name, "--reason", "not yet").code, 0);
+    assert.equal(cli(world, "resume", "--batch", name).code, 0);
+  };
+  const saidAbout = (world: World, name: string) => (stepsReport(world.store).maybe_made?.[name] ?? []).join("\n");
+
+  test("a release of another batch that shares a job does not ask for that job again", async () => {
+    const world = makeWorld();
+    queue(world, "old", ["lantern"], [held(world, "sculpt")]);
+    await killDuring(world, "old");
+    queue(world, "shares-it", ["lantern"], [held(world, "sculpt")]);
+    letTheHeldRun(world);
+    make(world, "newer", ["lantern"], [made("sculpt")]);
+    stopAndResume(world, "shares-it");
     refusesOld(world, /all it has left to run was made by newer/);
-    assert.equal(creations(await provider.state()).length, 0);
+    assert.ok(isOffered(world, "shares-it"), "the released batch itself is on offer");
+    assert.match(saidAbout(world, "shares-it"), /a person asked for the missing one again/);
+  });
+
+  test("an own release from before the last own try does not ask for the job again", async () => {
+    const world = makeWorld();
+    queue(world, "old", ["lantern"], [held(world, "sculpt")]);
+    await killDuring(world, "old");
+    stopAndResume(world, "old");
+    await killDuring(world, "old");
+    queue(world, "shares-it", ["lantern"], [held(world, "sculpt")]);
+    letTheHeldRun(world);
+    make(world, "newer", ["lantern"], [made("sculpt")]);
+    stopAndResume(world, "shares-it");
+    refusesOld(world, /all it has left to run was made by newer/);
+  });
+
+  const queueShared = (world: World, ...names: string[]) => {
+    for (const name of names) queue(world, name, ["lantern"], [held(world, "sculpt")]);
+  };
+  const makeNewer = (world: World) => {
+    letTheHeldRun(world);
+    make(world, "newer", ["lantern"], [made("sculpt")]);
+  };
+
+  test("a job stopped through one batch and released through another is asked for by the released one only", async () => {
+    const world = makeWorld();
+    queueShared(world, "stopped", "old", "released");
+    assert.equal(cli(world, "stop", "--batch", "released", "--reason", "not yet").code, 0);
+    await killDuring(world, "old");
+    makeNewer(world);
+    assert.equal(cli(world, "stop", "--batch", "stopped", "--reason", "not yet").code, 0);
+    assert.equal(cli(world, "resume", "--batch", "released").code, 0);
+    refusesOld(world, /all it has left to run was made by newer/);
+    assert.ok(isOffered(world, "released"));
+  });
+
+  test("a release from before the job was ever stopped does not ask for it", async () => {
+    const world = makeWorld();
+    queueShared(world, "shares-it", "old");
+    stopAndResume(world, "old");
+    await killDuring(world, "shares-it");
+    makeNewer(world);
+    stopAndResume(world, "shares-it");
+    refusesOld(world, /all it has left to run was made by newer/);
+  });
+
+  test("an own release that a new try used up does not ask again, whichever record the plan finds", async () => {
+    const world = makeWorld();
+    queueShared(world, "shares-it", "old");
+    await killDuring(world, "shares-it");
+    stopAndResume(world, "old");
+    await killDuring(world, "old");
+    makeNewer(world);
+    refusesOld(world, /all it has left to run was made by newer/);
+  });
+
+  test("a release asks for the job that it freed, also when an adapter that was kept since changed its key", async () => {
+    const world = makeWorld();
+    const metrics = {
+      verdict: "keep: near-copy views 3 -> 1",
+      evaluation: { near_copy_views: { baseline: 3, candidate: 1 } },
+      settings: { seed: 5 },
+      dataset: { files: [{ path: "pairs/crate-left.png", sha256: "a".repeat(64), held_out: true }] },
+    };
+    const training = [stage("turn-lora", { params: { files: ["adapter.safetensors"], metrics } })];
+    const { assets: _, round: _round, ...template } = batch(world, "adapters-turn", [], training);
+    const path = join(world.store, "..", "turn.json");
+    writeFileSync(path, JSON.stringify(template));
+    assert.equal(cli(world, "adapters", "init", "turn", path, "--every", "1").code, 0);
+    const views = { files: ["a.glb"], adapter: "turn", hold_until_file: heldUntil(world) };
+    queue(world, "old", ["lantern"], [stage("views", { params: views })]);
+    await killDuring(world, "old");
+    stopAndResume(world, "old");
+    await killDuring(world, "old");
+    make(world, "picture", ["cup"], [stage("concept", { gate: "owner" })]);
+    const approval = {
+      asset: "cup",
+      round: "picture",
+      stage: "concept",
+      decision: "approved",
+      comment: "",
+      by: "owner",
+    };
+    recordReview(world.store, approval as Parameters<typeof recordReview>[1]);
+    letTheHeldRun(world);
+    assert.equal(run(world, "adapters-turn-1").code, 0);
+    make(world, "newer", ["lantern"], [made("views")]);
+    assert.ok(!isOffered(world, "old"));
+    stopAndResume(world, "old");
+    assert.ok(isOffered(world, "old"));
+  });
+
+  const lastRelease = (world: World) => {
+    const lines = readFileSync(join(world.store, "_pipeline", "events.jsonl"), "utf8")
+      .trim()
+      .split("\n");
+    return lines.map((line) => JSON.parse(line)).findLast(({ type }) => type === "thurcast.batch.released").data;
+  };
+
+  test("a release while another batch runs records the jobs that it asks for too", async () => {
+    const world = makeWorld();
+    queueShared(world, "shares-it", "old");
+    await killDuring(world, "shares-it");
+    assert.equal(cli(world, "stop", "--batch", "old", "--reason", "not yet").code, 0);
+    stopAndResume(world, "shares-it");
+    queue(world, "works", ["anvil"], [held(world, "sculpt")]);
+    const before = started(world).length;
+    const runner = cliStart(world, "run", "--batch", "works");
+    await until(() => started(world).length === before + 1, "the job to start");
+    assert.equal(cli(world, "resume", "--batch", "old").code, 0);
+    letTheHeldRun(world);
+    await runner.exited;
+    const { job_key } = readManifestJson(world, "lantern").rounds["shares-it"]?.stages.sculpt ?? {};
+    assert.deepEqual(lastRelease(world), { batch: "old", asked_job_keys: [job_key] });
+  });
+
+  test("every release records the jobs that it asks for, an empty list for none", async () => {
+    const world = makeWorld();
+    queue(world, "old", ["lantern"], [held(world, "sculpt")]);
+    stopAndResume(world, "old");
+    assert.deepEqual(lastRelease(world), { batch: "old", asked_job_keys: [] });
+    await killDuring(world, "old");
+    stopAndResume(world, "old");
+    const { job_key } = readManifestJson(world, "lantern").rounds.old?.stages.sculpt ?? {};
+    assert.deepEqual(lastRelease(world), { batch: "old", asked_job_keys: [job_key] });
+  });
+
+  test("a released batch that is queued again with other inputs does not leave its request to another batch", async () => {
+    const world = makeWorld();
+    draw(world);
+    approveSeed(world, 1, [held(world, "shape")]);
+    const entry = readFileSync(join(world.store, "_pipeline", "queue", "b-lantern.json"), "utf8");
+    const twin = { ...JSON.parse(entry).batch, name: "old", round: "old" };
+    assert.equal(addBatch(world, twin).code, 0);
+    await killDuring(world, "old");
+    await killDuring(world, "b-lantern");
+    stopAndResume(world, "b-lantern");
+    letTheHeldRun(world);
+    make(world, "newer", ["lantern"], [made("shape")]);
+    approveSeed(world, 2, [held(world, "shape")]);
+    refusesOld(world, /all it has left to run was made by newer/);
+  });
+
+  test("the text about a batch in doubt does not say that it makes a job once more", () => {
+    const world = makeWorld();
+    make(world, "old", ["anvil", "lantern"], [failsAlways("sculpt", 1)]);
+    make(world, "newer", ["anvil"], [made("sculpt")]);
+    make(world, "unsure", ["lantern"], [made("hull")]);
+    refusesOld(world, /may have made/);
+    assert.match(saidAbout(world, "old"), /^hull of unsure made a model of lantern later/);
+    assert.doesNotMatch(saidAbout(world, "old"), /once more/);
+  });
+
+  test("a release asks for a job whose record another batch had stopped and released before", async () => {
+    const world = makeWorld();
+    queueShared(world, "shares-it", "old");
+    await killDuring(world, "shares-it");
+    stopAndResume(world, "shares-it");
+    await killDuring(world, "old");
+    makeNewer(world);
+    assert.ok(!isOffered(world, "old"));
+    stopAndResume(world, "old");
+    assert.ok(isOffered(world, "old"));
+    assert.ok(!isOffered(world, "shares-it"));
+  });
+
+  const releaseBoth = async (world: World, more = {}) => {
+    const params = { files: ["a.glb"], hold_until_file: heldUntil(world), ...more };
+    for (const name of ["first", "second"]) queue(world, name, ["lantern"], [stage("sculpt", { params })]);
+    await killDuring(world, "first");
+    for (const name of ["first", "second"])
+      assert.equal(cli(world, "stop", "--batch", name, "--reason", "not yet").code, 0);
+    makeNewer(world);
+    for (const name of ["first", "second"]) assert.equal(cli(world, "resume", "--batch", name).code, 0);
+    assert.ok(isOffered(world, "first") && isOffered(world, "second"));
+  };
+
+  test("two released batches share a job: one makes it, the other starts nothing", async () => {
+    const world = makeWorld();
+    await releaseBoth(world);
+    assert.equal(run(world, "first").code, 0);
+    const had = started(world).length;
+    run(world, "second");
+    cli(world, "run", "--all");
+    assert.equal(started(world).length, had);
+  });
+
+  for (const ends of ["fails", "is cut short"])
+    test(`two released batches share a job: when the try of one ${ends}, the other does not start it`, async () => {
+      const world = makeWorld();
+      await releaseBoth(world, ends === "fails" ? { fail: "no luck" } : {});
+      if (ends === "fails") assert.equal(run(world, "first").code, 1);
+      else {
+        rmSync(heldUntil(world));
+        await killDuring(world, "first");
+        letTheHeldRun(world);
+      }
+      const had = started(world).length;
+      assert.match(run(world, "second").stderr, /all it has left to run was made by newer/);
+      assert.equal(started(world).length, had);
+      assert.match(cli(world, "run", "--all").stdout, /left out batch second/);
+    });
+
+  test("two released batches share a job: a run of both starts it once", async () => {
+    const world = makeWorld();
+    await releaseBoth(world);
+    const had = started(world).length;
+    assert.equal(cli(world, "run", "--all").code, 0);
+    assert.equal(started(world).length, had + 1);
+  });
+
+  test("a release that broke off before its event asks when it is repeated", async () => {
+    const world = makeWorld();
+    queueShared(world, "old");
+    await killDuring(world, "old");
+    stopAndResume(world, "old");
+    await killDuring(world, "old");
+    makeNewer(world);
+    assert.equal(cli(world, "stop", "--batch", "old", "--reason", "not yet").code, 0);
+    const path = join(world.store, "lantern", "manifest.json");
+    const manifest = JSON.parse(readFileSync(path, "utf8"));
+    const { stop: _stop, ...record } = manifest.rounds.old.stages.sculpt;
+    assert.equal(record.state, "stopped");
+    manifest.rounds.old.stages.sculpt = { ...record, state: "queued" };
+    writeFileSync(path, JSON.stringify(manifest));
+    assert.equal(cli(world, "resume", "--batch", "old").code, 0);
+    assert.ok(isOffered(world, "old"));
+  });
+
+  test("the text names no job as made once more that stands stopped through another batch", async () => {
+    const world = makeWorld();
+    const own = (id: string, params: object) => ({ id, kind: "prop", params: { sculpt: params } });
+    const cutShort = own("lantern", { files: ["a.glb"], hold_until_file: heldUntil(world) });
+    const sculpt = [stage("sculpt")];
+    queue(world, "old", [own("anvil", { files: ["a.glb"], fail: "no luck" }), cutShort] as Assets, sculpt);
+    queue(world, "shares-it", [cutShort] as Assets, sculpt);
+    const runner = cliStart(world, "run", "--batch", "old");
+    await until(() => started(world).length === 2, "the second job to start");
+    runner.child.kill("SIGKILL");
+    await runner.exited;
+    process.kill(workerNotes(world).at(-1)?.pid ?? 0, "SIGKILL");
+    makeNewer(world);
+    assert.match(saidAbout(world, "old"), /of lantern later\. It is the missing sculpt/);
+    assert.equal(cli(world, "stop", "--batch", "shares-it", "--reason", "not yet").code, 0);
+    assert.equal(saidAbout(world, "old"), "");
+  });
+
+  test("the text names no step as made once more behind one that stands stopped through another batch", async () => {
+    const world = makeWorld();
+    const own = (id: string, clay: object) => ({ id, kind: "prop", params: { clay, sculpt: { files: ["a.glb"] } } });
+    const cutShort = own("lantern", { files: ["c.txt"], hold_until_file: heldUntil(world) });
+    const steps = [stage("clay"), stage("sculpt", { needs: ["clay"] })];
+    queue(world, "old", [own("anvil", { files: ["c.txt"], fail: "no luck" }), cutShort] as Assets, steps);
+    queue(world, "shares-it", [cutShort] as Assets, steps);
+    const runner = cliStart(world, "run", "--batch", "old");
+    await until(() => started(world).length === 2, "the second job to start");
+    runner.child.kill("SIGKILL");
+    await runner.exited;
+    process.kill(workerNotes(world).at(-1)?.pid ?? 0, "SIGKILL");
+    letTheHeldRun(world);
+    make(world, "newer", ["lantern"], [made("sculpt")]);
+    assert.match(saidAbout(world, "old"), /this batch makes it once more/);
+    assert.equal(cli(world, "stop", "--batch", "shares-it", "--reason", "not yet").code, 0);
+    assert.equal(saidAbout(world, "old"), "");
+    assert.equal(cli(world, "stop", "--batch", "old", "--reason", "not yet").code, 0);
+    assert.match(saidAbout(world, "old"), /this batch makes it once more/);
+  });
+
+  const NAMES_THE_WAY_TO_START = /was made by newer\. Its name together with --again starts it all the same/;
+  const startsWithAgain = (world: World) => {
+    const had = started(world).length;
+    assert.equal(cli(world, "run", "--batch", "old", "--again").code, 0);
+    assert.equal(started(world).length, had + 1);
+  };
+
+  test("a release after a later batch wrote over the stopped record is refused, and the refusal names --again", async () => {
+    const world = makeWorld();
+    const inOneRound = (name: string, step: ReturnType<typeof stage>) =>
+      assert.equal(addBatch(world, batch(world, name, ["lantern"], [step], { round: "r1" })).code, 0);
+    inOneRound("old", held(world, "sculpt"));
+    inOneRound("newer", made("sculpt"));
+    await killDuring(world, "old");
+    assert.equal(cli(world, "stop", "--batch", "old", "--reason", "not yet").code, 0);
+    letTheHeldRun(world);
+    assert.equal(run(world, "newer").code, 0);
+    assert.equal(cli(world, "resume", "--batch", "old").code, 0);
+    refusesOld(world, NAMES_THE_WAY_TO_START);
+    stopAndResume(world, "old");
+    refusesOld(world, NAMES_THE_WAY_TO_START);
+    startsWithAgain(world);
+  });
+
+  test("a release that an older version did not record is used up by another one, and the refusal names --again", async () => {
+    const world = makeWorld();
+    queueShared(world, "old", "shares-it");
+    await killDuring(world, "old");
+    stopAndResume(world, "old");
+    const journal = join(world.store, "_pipeline", "events.jsonl");
+    const entries = readFileSync(journal, "utf8").split("\n");
+    writeFileSync(journal, entries.filter((entry) => !entry.includes("thurcast.batch.released")).join("\n"));
+    makeNewer(world);
+    assert.ok(isOffered(world, "old"));
+    stopAndResume(world, "shares-it");
+    refusesOld(world, NAMES_THE_WAY_TO_START);
+    stopAndResume(world, "old");
+    assert.ok(isOffered(world, "old"));
+    stopAndResume(world, "shares-it");
+    assert.ok(isOffered(world, "old"));
+    assert.equal(run(world, "old").code, 0);
+  });
+
+  test("a release while the step before was sent back is refused, and the refusal names --again", async () => {
+    const world = makeWorld();
+    const clay = stage("clay", { gate: "owner", params: { files: ["c.txt"] } });
+    queue(world, "old", ["lantern"], [clay, { ...held(world, "sculpt"), needs: ["clay"] }]);
+    run(world, "old");
+    approve(world, "lantern", "old", "clay");
+    const had = started(world).length;
+    const runner = cliStart(world, "run", "--batch", "old");
+    await until(() => started(world).length === had + 1, "the job to start");
+    runner.child.kill("SIGKILL");
+    await runner.exited;
+    process.kill(workerNotes(world).at(-1)?.pid ?? 0, "SIGKILL");
+    assert.equal(cli(world, "stop", "--batch", "old", "--reason", "not yet").code, 0);
+    const decide = (decision: string) =>
+      recordReview(world.store, {
+        asset: "lantern",
+        round: "old",
+        stage: "clay",
+        decision,
+        comment: "rounder",
+        by: "owner",
+      } as Parameters<typeof recordReview>[1]);
+    decide("redo");
+    assert.equal(cli(world, "resume", "--batch", "old").code, 0);
+    decide("approved");
+    letTheHeldRun(world);
+    make(world, "newer", ["lantern"], [made("sculpt")]);
+    refusesOld(world, NAMES_THE_WAY_TO_START);
+    stopAndResume(world, "old");
+    assert.ok(isOffered(world, "old"));
+  });
+
+  test("the text names no job as made once more whose check did not pass, since no run starts it", () => {
+    const world = makeWorld();
+    make(world, "old", ["anvil", "lantern"], [made("sculpt")]);
+    for (const asset of ["anvil", "lantern"]) {
+      const path = join(world.store, asset, "manifest.json");
+      const manifest = JSON.parse(readFileSync(path, "utf8"));
+      const checks = [{ name: "faces", value: 9, limit: 5, passed: false, message: "too many faces" }];
+      Object.assign(manifest.rounds.old.stages.sculpt, { state: "produced", checks });
+      writeFileSync(path, JSON.stringify(manifest));
+    }
+    make(world, "newer", ["anvil"], [stage("sculpt", { params: { files: ["d.glb"] } })]);
+    assert.equal(saidAbout(world, "old"), "");
+  });
+
+  test("the text names no job as made once more whose result only waits to be collected", async () => {
+    const world = makeWorld();
+    const own = (id: string, params: object) => ({ id, kind: "prop", params: { sculpt: params } });
+    const assets = [own("anvil", { fail: "no luck" }), own("lantern", { hold_until_file: heldUntil(world) })];
+    queue(world, "old", assets as Assets, [stage("sculpt", { params: { files: ["a.glb"] } })]);
+    const runner = cliStart(world, "run", "--batch", "old");
+    await until(() => started(world).length === 2, "the second job to start");
+    runner.child.kill("SIGKILL");
+    await runner.exited;
+    letTheHeldRun(world);
+    await until(() => workerNotes(world).at(-1)?.event === "end", "the worker to end");
+    make(world, "newer", ["lantern"], [made("sculpt")]);
+    assert.ok(isOffered(world, "old"));
+    assert.equal(saidAbout(world, "old"), "");
+  });
+
+  test("the text names a job in doubt before the jobs that are surely made once more", () => {
+    const world = makeWorld();
+    const assets = ["a1", "a2", "a3", "a4", "a5", "a6"];
+    make(world, "old", assets, [failsAlways("sculpt", 1)]);
+    for (const asset of ["a1", "a2", "a3", "a4"]) make(world, `makes-${asset}`, [asset], [made("sculpt")]);
+    make(world, "unsure", ["a5"], [made("hull")]);
+    assert.match(saidAbout(world, "old"), /^hull of unsure made a model of a5 later\. It may be/);
+  });
+
+  test("a released batch that runs whole names the later models of the jobs that it makes once more", async () => {
+    const world = makeWorld();
+    queue(world, "old", ["anvil", "lantern", "scout"], [held(world, "sculpt")]);
+    await killDuring(world, "old");
+    make(world, "newer", ["anvil", "lantern"], [made("sculpt")]);
+    stopAndResume(world, "old");
+    assert.ok(stepsReport(world.store).made_again.old === undefined, "scout is still to make");
+    assert.match(saidAbout(world, "old"), /of anvil later\. It may be .*a person asked for the missing one again/);
+    assert.match(
+      saidAbout(world, "old"),
+      /of lantern later\. It is the missing sculpt, and this batch makes it once more/,
+    );
+    assert.match(
+      cli(world, "run", "--batch", "old", "--dry-run").stdout,
+      /of lantern later\. It is the missing sculpt/,
+    );
+  });
+
+  test("a failed batch that runs whole names the jobs that it makes once more", () => {
+    const world = makeWorld();
+    make(world, "old", ["anvil", "lantern"], [failsAlways("sculpt", 1)]);
+    make(world, "newer", ["anvil"], [made("sculpt")]);
+    assert.equal(stepsReport(world.store).made_again.old, undefined);
+    assert.equal(
+      saidAbout(world, "old"),
+      "sculpt of newer made a model of anvil later. It is the missing sculpt, and this batch makes it once more.",
+    );
   });
 
   test("a batch that waited since before a later batch ran sees its result, whichever was queued first", () => {

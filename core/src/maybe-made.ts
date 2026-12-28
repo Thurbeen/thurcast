@@ -67,27 +67,34 @@ function namedAssets(assets: string[]): string {
 export function maybeMadeOf({ successors, judged }: LaterWorkFound, planOf: PlanOf): MaybeMade {
   return Object.fromEntries(
     [...judged].flatMap(([batch, jobs]) => {
-      const { redone_by, replaced_by } = successors.get(batch) ?? {};
+      const { redone_by, replaced_by, maybe_by } = successors.get(batch) ?? {};
       if (redone_by || replaced_by) return [];
+      const runsWhole = !maybe_by;
       const unsure = jobs.flatMap((job) =>
-        job.later && job.outcome !== "made"
+        job.later && (job.outcome !== "made" || (runsWhole && job.isMadeOnceMore))
           ? [
               {
                 asset: job.asset,
                 by: `${job.later.step.stage} of ${job.later.batch}`,
                 what: job.later.step.outputs.some(({ media }) => media === "model") ? "a model" : "a result",
                 missing: job.missing.stage,
-                differs: whatDiffers(job, batch, planOf).join("; "),
+                isMade: job.outcome === "made",
+                differs: job.outcome === "made" ? "" : whatDiffers(job, batch, planOf).join("; "),
               },
             ]
           : [],
       );
-      const alike = Map.groupBy(unsure, ({ by, missing, differs }) => JSON.stringify([by, missing, differs]));
-      const said = [...alike.values()].flatMap((same) => {
+      const alike = Map.groupBy(unsure, ({ by, missing, isMade, differs }) =>
+        JSON.stringify([by, missing, isMade, differs]),
+      );
+      const doubtsFirst = [...alike.values()].toSorted(([a], [b]) => Number(a?.isMade) - Number(b?.isMade));
+      const said = doubtsFirst.flatMap((same) => {
         const [first] = same;
         if (!first) return [];
         const assets = namedAssets(same.map(({ asset }) => asset));
-        return `${first.by} made ${first.what} of ${assets} later. It may be the missing ${first.missing} or something else${first.differs && `: ${first.differs}`}.`;
+        const made = `${first.by} made ${first.what} of ${assets} later.`;
+        if (first.isMade) return `${made} It is the missing ${first.missing}, and this batch makes it once more.`;
+        return `${made} It may be the missing ${first.missing} or something else${first.differs && `: ${first.differs}`}.`;
       });
       const more = said.length - RESULTS_NAMED;
       if (!said.length) return [];

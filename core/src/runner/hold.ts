@@ -1,8 +1,8 @@
 import { NAME } from "../compat.ts";
 import type { Stop } from "../documents.ts";
-import { recordEvent } from "./journal.ts";
+import { type RecordedEvent, recordEvent } from "./journal.ts";
 import { addToQueue, readQueue } from "./queue.ts";
-import type { QueueEntry, RunnerEvent } from "./schema.ts";
+import type { QueueEntry } from "./schema.ts";
 
 export const HELD_FOR_RELEASE = "queued on hold until it is released";
 
@@ -20,14 +20,16 @@ export const batchesOnHold = (store: string): Set<string> =>
 
 const RELEASED = `${NAME}.batch.released`;
 
-export const recordRelease = (store: string, batch: string) =>
+export const recordRelease = (store: string, batch: string, askedJobKeys: string[]) =>
   recordEvent(store, {
     type: RELEASED,
     subject: batch,
     key: [batch, "released", new Date().toISOString(), process.hrtime.bigint()].join("/"),
     correlation: batch,
-    data: { batch },
+    data: { batch, asked_job_keys: askedJobKeys },
   });
 
-export const releasedBatches = (events: Pick<RunnerEvent, "type" | "subject">[]): Set<string> =>
-  new Set(events.flatMap(({ type, subject }) => (type === RELEASED ? [subject] : [])));
+export const isARelease = (type: string) => type === RELEASED;
+
+export const releasedBatches = (events: Pick<RecordedEvent, "type" | "subject">[]): Set<string> =>
+  new Set(events.flatMap(({ type, subject }) => (isARelease(type) ? [subject] : [])));
