@@ -6,7 +6,7 @@ import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { extname, relative, resolve, sep } from "node:path";
 import { gzipSync } from "node:zlib";
 import { OWNER } from "../../core/src/decided-by.ts";
-import { DecidedSince } from "../../core/src/decided-since.ts";
+import { DecidedSince, lastDecisionsIn } from "../../core/src/decided-since.ts";
 import { inThePersonsName, type Said } from "../../core/src/said.ts";
 import { chosenBy } from "../../core/src/own-choice.ts";
 import { adapterReport } from "../../core/src/adapters.ts";
@@ -179,6 +179,7 @@ function pictured(config: Config, asset: string): { picture?: string } {
 
 function stepsOf(config: Config, report: StepsReport) {
   const url = withUrl(config);
+  const lastDecision = lastDecisionsIn(config.store);
   const starts = queueStarts(
     readHistory(config.store),
     report.assets.flatMap((asset) => asset.runs.flatMap((run) => run.steps)),
@@ -195,7 +196,13 @@ function stepsOf(config: Config, report: StepsReport) {
       ...asset,
       ...pictured(config, asset.id),
       ...(asset.previews
-        ? { previews: asset.previews.map((round) => ({ ...round, designs: round.designs.map(url) })) }
+        ? {
+            previews: asset.previews.map((each) => ({
+              ...each,
+              designs: each.designs.map(url),
+              after: lastDecision({ asset: asset.id, round: each.round, stage: PREVIEW_STAGE })?.at ?? null,
+            })),
+          }
         : {}),
       runs: asset.runs.map((run) => ({
         ...run,

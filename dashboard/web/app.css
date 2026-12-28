@@ -1777,6 +1777,23 @@ details.rules ul {
 .toast button {
   margin-left: auto;
 }
+.toast.decided-since {
+  display: grid;
+  gap: 6px;
+  max-width: min(440px, calc(100vw - 36px));
+  overflow-wrap: anywhere;
+}
+.toast.decided-since p {
+  margin: 0;
+}
+.decided-since-choice {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.decided-since-choice button {
+  margin-left: 0;
+}
 
 .chip.new {
   padding: 1px 7px;

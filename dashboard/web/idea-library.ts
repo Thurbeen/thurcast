@@ -39,6 +39,7 @@ type Library = {
 export type Answer<Body = Idea> = { body?: Body; status: number; why: string };
 
 export const UNAUTHORISED = 401;
+const CONFLICT = 409;
 const NO_ANSWER = "Not saved: the file could not be read, or the dashboard gave no answer. Try again.";
 export const NOTHING_TO_TAKE = "nothing to take yet";
 const NO_SECRET = "Not saved: the dashboard secret is needed.";
@@ -148,7 +149,11 @@ function inTurn<Result>(work: () => Promise<Result>): Promise<Result> {
 
 export const editIdea = (id: string, edit: IdeaEdit): Promise<Answer> =>
   inTurn(async () => {
-    const answer = await write<Idea>("/api/references/edit", { id, ...edit });
+    const shown = ideaOf(id);
+    const fields = Object.keys(edit) as (keyof IdeaEdit)[];
+    const was = shown && Object.fromEntries(fields.map((field) => [field, shown[field]]));
+    const answer = await write<Idea>("/api/references/edit", { id, ...edit, was });
+    if (answer.status === CONFLICT) await loadIdeas().catch(() => false);
     const idea = ideaOf(id);
     if (idea && answer.body) {
       idea.state = answer.body.state;
