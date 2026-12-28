@@ -420,7 +420,7 @@ async function main(): Promise<number> {
       seed,
       ...chosen("gate-2 approve"),
       comment: values.comment ?? "",
-      beforeWriting: asItWasShown(asset, round, GATE_2_STAGE),
+      ...asItWasShown(asset, round, GATE_2_STAGE),
       batchB: readBatchFile(template) as BatchBTemplate,
       agentTask,
     });
@@ -461,7 +461,7 @@ async function main(): Promise<number> {
       pick: values.try === undefined || values.try === "best" ? undefined : Number(values.try),
       ...chosen("winner approve"),
       comment: values.comment ?? "",
-      beforeWriting: asItWasShown(asset, round, WINNER_STAGE),
+      ...asItWasShown(asset, round, WINNER_STAGE),
       agentTask,
     });
     print({ approved: asset, winner, queued: queued.batch.name, ...forecastOf(answer) }, () => [

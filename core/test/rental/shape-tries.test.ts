@@ -215,7 +215,7 @@ test("a Fleet Task approves a winner only with the session and the words of the 
   assert.match(cli(inATask(world), ...PICK, ...words).stderr, /needs --seen VALUE.*nothing changed/);
   assert.deepEqual(readReviews(world.store), []);
   const winner = readManifestJson(world, "scout").rounds.r1?.stages.winner?.outputs ?? {};
-  const said = cli(inATask(world), ...PICK, ...words, "--seen", seenValue(winner));
+  const said = cli(inATask(world), ...PICK, ...words, "--seen", seenValue(winner, undefined));
 
   assert.equal(said.code, 0, said.stderr);
   assert.deepEqual(

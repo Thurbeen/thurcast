@@ -6,6 +6,7 @@ import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { extname, relative, resolve, sep } from "node:path";
 import { gzipSync } from "node:zlib";
 import { OWNER } from "../../core/src/decided-by.ts";
+import { DecidedSince } from "../../core/src/decided-since.ts";
 import { inThePersonsName, type Said } from "../../core/src/said.ts";
 import { chosenBy } from "../../core/src/own-choice.ts";
 import { adapterReport } from "../../core/src/adapters.ts";
@@ -60,7 +61,7 @@ import type { Successor } from "../../core/src/replaced-batches.ts";
 import { type MadeAgain, madeAgainIn } from "../../core/src/made-again.ts";
 import { batchStandings, heldIn, rentedStepsLeft, type StandingReport } from "./standing.ts";
 import type { Config } from "./config.ts";
-import { newestPicture, refuseUnseen, Refused } from "./review.ts";
+import { afterIn, newestPicture, refuseUnseen, Refused } from "./review.ts";
 
 const FILE_TYPES: Record<string, string> = {
   ".png": "image/png",
@@ -502,6 +503,7 @@ export async function stageReview(config: Config, body: unknown, agentTask?: str
   if (!decision) throw new Refused(400, `decision must be one of ${DECISIONS.join(", ")}`);
   const comment = typeof request.comment === "string" ? request.comment : "";
   const asset = text(request.asset, "asset");
+  const after = afterIn(request.after);
   try {
     const { round, stage } = stepNamed(config.store, asset, decision, request);
     const outputs = loadManifest(config.store, asset)?.rounds[round]?.stages?.[stage]?.outputs;
@@ -521,6 +523,7 @@ export async function stageReview(config: Config, body: unknown, agentTask?: str
           comment,
           batchB: batchBTemplate(config.batchB),
           beforeWriting,
+          after,
           ...(agentTask ? { agentTask } : {}),
         }),
       );
@@ -534,6 +537,7 @@ export async function stageReview(config: Config, body: unknown, agentTask?: str
           words: said?.words,
           comment,
           beforeWriting,
+          after,
           ...(agentTask ? { agentTask } : {}),
         }),
       );
@@ -550,11 +554,13 @@ export async function stageReview(config: Config, body: unknown, agentTask?: str
     return {
       ...recordReview(config.store, { asset, round, stage, decision, comment, by, ...words }, new Date(), {
         beforeWriting,
+        after,
       }),
       ...forecast,
     };
   } catch (error) {
     if (error instanceof AnotherIsRecorded) throw new Refused(503, error.message);
+    if (error instanceof DecidedSince) throw new Refused(409, error.message, error.details);
     if (error instanceof Refusal || error instanceof ContractError) throw new Refused(409, error.message);
     throw error;
   }
@@ -580,6 +586,7 @@ export async function designPick(config: Config, body: unknown, agentTask?: stri
   const design = request.design;
   if (typeof design !== "number" || !Number.isInteger(design) || design < 1)
     throw new Refused(400, "design must be a whole number from 1");
+  const after = afterIn(request.after);
   try {
     const asset = text(request.asset, "asset");
     const by = inThePersonsName(said, agentTask);
@@ -599,17 +606,19 @@ export async function designPick(config: Config, body: unknown, agentTask?: stri
       replace: request.replace === true,
       restore: request.restore === true,
       beforeWriting,
+      after,
       ...(config.batchA ? { batchA: batchATemplate(config.batchA) } : {}),
       ...(agentTask ? { agentTask } : {}),
     });
     const { not_copied, rounds_not_queued } = picked.review;
-    const after = { ...(not_copied ? { not_copied } : {}), ...(rounds_not_queued ? { rounds_not_queued } : {}) };
+    const notDone = { ...(not_copied ? { not_copied } : {}), ...(rounds_not_queued ? { rounds_not_queued } : {}) };
     return picked.queued
-      ? { batch: picked.queued.batch.name, ...after, ...forecastOf(picked) }
-      : { batch: null, ...after, waiting: picked.waiting };
+      ? { batch: picked.queued.batch.name, ...notDone, ...forecastOf(picked) }
+      : { batch: null, ...notDone, waiting: picked.waiting };
   } catch (error) {
     if (error instanceof AnotherIsRecorded) throw new Refused(503, error.message);
     if (error instanceof RecordedButNotQueued) throw new Refused(409, error.message, { recorded: true });
+    if (error instanceof DecidedSince) throw new Refused(409, error.message, error.details);
     if (error instanceof Refusal || error instanceof ContractError) throw new Refused(409, error.message);
     throw error;
   }

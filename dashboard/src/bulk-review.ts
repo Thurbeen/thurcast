@@ -13,6 +13,7 @@ type Group = {
   stage: string;
   assets: string[];
   seen?: Record<string, unknown>;
+  after?: Record<string, unknown>;
   seed?: unknown;
   try?: unknown;
 };
@@ -37,16 +38,18 @@ function requestOf(body: unknown): { groups: Group[]; comment: string } {
 }
 
 const recordOne = (config: Config, group: Group, asset: string, comment: string) => {
-  const { assets: _, seen: seenByAsset, ...shared } = group;
+  const { assets: _, seen: seenByAsset, after: afterByAsset, ...shared } = group;
   const seen = seenByAsset?.[asset];
+  const after = afterByAsset?.[asset];
   return group.stage === IMAGE_REVIEW
     ? recordDecision(config, {
         asset,
         round: group.round,
         seen,
+        after,
         ...(group.decision === "approved" ? { decision: "approve" } : { decision: "comment", text: comment }),
       })
-    : stageReview(config, { ...shared, asset, comment, seen });
+    : stageReview(config, { ...shared, asset, comment, seen, after });
 };
 
 function reasonOf(error: unknown): string {
@@ -55,10 +58,12 @@ function reasonOf(error: unknown): string {
   return "internal error";
 }
 
+const detailsOf = (error: unknown) => (error instanceof Refused ? error.details : {});
+
 const isHeldByAnother = (error: unknown) => error instanceof Refused && error.status === 503;
 
 async function recordAll(config: Config, { groups, comment }: ReturnType<typeof requestOf>) {
-  const failed: (Image & { error: string })[] = [];
+  const failed: (Image & { error: string; code?: unknown; last?: unknown })[] = [];
   const not_copied: string[] = [];
   let recorded = 0;
   for (const group of groups)
@@ -69,7 +74,7 @@ async function recordAll(config: Config, { groups, comment }: ReturnType<typeof 
         recorded++;
       } catch (error) {
         if (isHeldByAnother(error) && recorded + failed.length === 0) throw error;
-        failed.push({ asset, round: group.round, stage: group.stage, error: reasonOf(error) });
+        failed.push({ asset, round: group.round, stage: group.stage, error: reasonOf(error), ...detailsOf(error) });
       } finally {
         await setImmediate();
       }

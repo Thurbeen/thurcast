@@ -17,6 +17,8 @@ import { clipsOfModel } from "../../core/src/model-clips.ts";
 import { type DrawnAs, drawnAs } from "../../core/src/references/create.ts";
 import { type ProjectConfig, type ViewChecklist, viewChecklist, viewsOf } from "../../core/src/project/index.ts";
 import { ContractError } from "../../core/src/contract.ts";
+import { type After, DecidedSince, refuseUnlessItFollows } from "../../core/src/decided-since.ts";
+import { OWNER } from "../../core/src/decided-by.ts";
 import { keptSteps, keptVersion } from "../../core/src/current-version.ts";
 import { isAFleetTask } from "../../core/src/said.ts";
 import { readingManifestsOnce, readManifestDocument } from "../../core/src/store.ts";
@@ -521,7 +523,36 @@ export function refuseUnseen(asset: string, seen: unknown, current: string[]) {
     throw new Refused(409, `${asset} was drawn again since it was shown`);
 }
 
+export function afterIn(after: unknown): After | undefined {
+  if (after === undefined || after === null) return after;
+  if (typeof after !== "string" || Number.isNaN(Date.parse(after)))
+    throw new Refused(400, "after must be the time of the last decision that was shown, or null");
+  return after;
+}
+
+export const lastOfItsRound = ({ history, round }: Pick<ReviewItem, "history" | "round">): Decision | undefined =>
+  history.findLast((decision) => decision.round === round);
+
+function refuseUnlessTheImagesFollow(item: ReviewItem, after: unknown) {
+  const last = lastOfItsRound(item);
+  try {
+    refuseUnlessItFollows(
+      item.asset,
+      afterIn(after),
+      last && {
+        decision: last.decision === "comment" ? "redo" : last.decision,
+        by: OWNER,
+        at: last.at,
+        comment: last.text ?? last.comment,
+      },
+    );
+  } catch (error) {
+    throw error instanceof DecidedSince ? new Refused(409, error.message, error.details) : error;
+  }
+}
+
 export type DecisionRequest = {
+  after?: string | null;
   seen?: string[];
   asset?: string;
   round?: string;
@@ -711,6 +742,7 @@ async function decide(config: Config, body: unknown): Promise<Decision> {
     throw new Refused(409, `approve the concept of ${item.asset} first: a rig-pose image is redrawn from it`);
   if (request.decision === "approve" && approvedAlready)
     throw new Refused(409, `${request.asset} round ${request.round} is already approved`);
+  refuseUnlessTheImagesFollow(item, request.after);
   const views = Object.keys(item.views);
   const entry: Decision = {
     asset: item.asset,

@@ -1,0 +1,45 @@
+import type { Review } from "./documents.ts";
+import { Refusal } from "./runner/queue.ts";
+import { readReviews } from "./runner/review-log.ts";
+
+export type After = string | null;
+export type LastDecision = { decision: Review["decision"]; by: string; at: string; comment: string };
+
+type Step = Pick<Review, "asset" | "round" | "stage">;
+
+const DID: Record<Review["decision"], string> = {
+  approved: "approved",
+  redo: "sent back for a redo",
+  "qa-passed": "passed by QA",
+};
+
+const whole = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyle: "short" });
+const said = (comment: string) => (comment ? `: “${comment}”` : "");
+
+export const isSameTime = (a: After, b: After) =>
+  a === null || b === null ? a === b : Date.parse(a) === Date.parse(b);
+
+export class DecidedSince extends Refusal {
+  constructor(what: string, last: object | null) {
+    super(`${what} since it was shown; nothing changed`, { code: "decided-since", last });
+  }
+}
+
+export function refuseUnlessItFollows(asset: string, after: After | undefined, last: LastDecision | undefined) {
+  if (after === undefined || isSameTime(after, last?.at ?? null)) return;
+  if (!last) throw new DecidedSince(`the decision on ${asset} was withdrawn`, null);
+  const { decision, by, at, comment } = last;
+  throw new DecidedSince(`${asset} was ${DID[decision]} by ${by} on ${whole.format(new Date(at))}${said(comment)},`, {
+    decision,
+    by,
+    at,
+    comment,
+  });
+}
+
+const keyOf = ({ asset, round, stage }: Step) => JSON.stringify([asset, round, stage]);
+
+export function lastDecisionsIn(store: string): (step: Step) => Review | undefined {
+  const last = new Map(readReviews(store).map((review) => [keyOf(review), review]));
+  return (step) => last.get(keyOf(step));
+}

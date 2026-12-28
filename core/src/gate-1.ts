@@ -1,4 +1,5 @@
 import type { BeforeWriting } from "./seen.ts";
+import type { After } from "./decided-since.ts";
 import { estimate, forecastBatch, type RunEstimate, readHistory, type StartForecast } from "./estimate.ts";
 import { designFile, PREVIEW_STAGE, picksOf, stagesFedBy, WAITS_FOR_A_RENTAL } from "./designs.ts";
 import { parseBatch } from "./documents.ts";
@@ -27,6 +28,7 @@ export type DesignPick = {
   agentTask?: string;
   restore?: boolean;
   beforeWriting?: BeforeWriting | undefined;
+  after?: After | undefined;
 };
 
 export type Picked =
@@ -190,7 +192,7 @@ export function pickDesign(store: string, request: DesignPick): Picked {
     by,
     ...(words ? { words } : {}),
   } as const;
-  const how = { choosesOne: true, chosenFile: file, beforeWriting: request.beforeWriting };
+  const how = { choosesOne: true, chosenFile: file, beforeWriting: request.beforeWriting, after: request.after };
   if (!template || missingSetting(readSettings(store).rentals)) {
     const queuedBefore = queuedBatchAOf(store, asset);
     if (queuedBefore)

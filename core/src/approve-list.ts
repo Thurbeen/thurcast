@@ -6,6 +6,7 @@ import { readRegistry } from "./adapters.ts";
 import { type AskedOfAPerson, askedOfAPerson } from "./asked-steps.ts";
 import { cacheRoot } from "./compat.ts";
 import type { PictureDecidedToo } from "./review-asks.ts";
+import { lastDecisionsIn } from "./decided-since.ts";
 import { own, writeJsonAtomic } from "./runner/files.ts";
 import { loadManifest } from "./runner/plan.ts";
 import {
@@ -84,7 +85,7 @@ type Waiting = { toApprove: ToApprove[]; toChoose: ToApprove[]; unreadable: Left
 
 type Asked = Omit<ToApprove, "picture" | "settles"> & { picture?: PictureDecidedToo; settles?: PictureDecidedToo[] };
 
-const askedNow = (store: string, { assets, what }: Selection): Asked[] =>
+const askedNow = (store: string, { assets, what }: Selection, lastDecision = lastDecisionsIn(store)): Asked[] =>
   askedOfAPerson(store, assets.length === 0 ? undefined : assets)
     .map(
       ({ asset, round, stage, version, group, record, picture, settles }): Asked => ({
@@ -94,7 +95,7 @@ const askedNow = (store: string, { assets, what }: Selection): Asked[] =>
         version,
         what: group === "3d" ? "model" : "picture",
         outputs: { ...record.outputs },
-        seen: seenValue(record.outputs),
+        seen: seenValue(record.outputs, lastDecision({ asset, round, stage })),
         ...(picture ? { picture } : {}),
         ...(settles ? { settles } : {}),
       }),
@@ -104,6 +105,7 @@ const askedNow = (store: string, { assets, what }: Selection): Asked[] =>
     );
 
 function waitingIn(store: string, asked: Asked[], tell: Progress): Waiting {
+  const lastDecision = lastDecisionsIn(store);
   const waiting = asked.map(({ picture, settles, ...item }, index) => {
     const reason = whyNotToJudge(store, item);
     const shown: ToApprove = {
@@ -119,7 +121,7 @@ function waitingIn(store: string, asked: Asked[], tell: Progress): Waiting {
     toApprove: readable.filter((item) => !needsAPick(item)),
     toChoose: readable
       .filter(needsAPick)
-      .map((item) => ({ ...item, seen: seenValue(hashesOnDisk(store, item) ?? item.outputs) })),
+      .map((item) => ({ ...item, seen: seenValue(hashesOnDisk(store, item) ?? item.outputs, lastDecision(item)) })),
     unreadable: waiting.flatMap(({ item: { asset }, reason }) => (reason === undefined ? [] : [{ asset, reason }])),
   };
 }
