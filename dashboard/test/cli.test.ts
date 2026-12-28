@@ -158,12 +158,12 @@ describe("the command line does what the app does", () => {
   });
 
   test("gate pick, repick and restore answer as the pick route does", async () => {
-    const seen = shownIn(json(cli, "sheet", "previews", "kettle"));
+    const shownNow = () => shownIn(json(cli, "sheet", "previews", "kettle"));
     const pick = (design: number, replace: boolean, restore = false) =>
       post(`${base}/p/demo/api/designs/pick`, { asset: "kettle", round: "r1", design, replace, restore });
-    assert.deepEqual(json(cli, "gate", "pick", "kettle", "r1", "2", ...seen), await pick(2, false));
-    assert.deepEqual(json(cli, "gate", "repick", "kettle", "r1", "3", ...seen), await pick(3, true));
-    assert.deepEqual(json(cli, "gate", "restore", "kettle", "r1", "2", ...seen), await pick(2, true, true));
+    assert.deepEqual(json(cli, "gate", "pick", "kettle", "r1", "2", ...shownNow()), await pick(2, false));
+    assert.deepEqual(json(cli, "gate", "repick", "kettle", "r1", "3", ...shownNow()), await pick(3, true));
+    assert.deepEqual(json(cli, "gate", "restore", "kettle", "r1", "2", ...shownNow()), await pick(2, true, true));
     assert.deepEqual(whatWaits(json(cli, "gate", "list") as Gate[]), whatWaits(await gatesOfRoute()));
   });
 

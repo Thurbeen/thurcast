@@ -390,7 +390,7 @@ The page then shows the other decision, keeps your note, and offers to record yo
 
 | Request | Field | Value |
 | --- | --- | --- |
-| `POST /api/stage-reviews`, `/api/decisions`, `/api/designs/pick` | `after` | the `at` of the last standing decision that was shown, or `null` for none |
+| `POST /api/stage-reviews`, `POST /api/decisions`, `POST /api/designs/pick` | `after` | the `at` of the last standing decision that was shown, or `null` for none |
 | `POST /api/stage-reviews/bulk` | `after` in each group | the same, by asset |
 | `POST /api/asset-current` | `after` | the `kept_at` of the kept version that was shown, or `null` when the newest was followed |
 | `POST /api/references/edit` | `was` | the shown value of each edited field |

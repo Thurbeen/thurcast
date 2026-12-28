@@ -3646,7 +3646,6 @@ function selectAgain(held: Held, images: HeldImage[]) {
   document.getElementById("grid-note")?.blur();
 }
 
-const CONFLICT = 409;
 const UNCONFIRMED_KEY = `review-unconfirmed:${PROJECT_ID}:`;
 
 type Sent = SentDecision & { image: string };
