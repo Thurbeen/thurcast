@@ -18,5 +18,8 @@ test("the note of a redo is compared by its words, because the record writes the
   assert.equal(isRecordedAs(redo("front: wider base"), redo("@front wider base")), true);
   assert.equal(isRecordedAs(redo("a wider base"), redo("a wider\n  base")), true);
   assert.equal(isRecordedAs(redo("taller; front: wider"), redo("@front wider\ntaller")), true);
+  assert.equal(isRecordedAs(redo("front: wider base; side: wider base"), redo("@front @side wider base")), true);
+  assert.equal(isRecordedAs(redo("front: wider base"), redo("@Front wider base")), true);
+  assert.equal(isRecordedAs(redo("front: wider; taller"), redo("@front wider @front taller")), true);
   assert.equal(isRecordedAs(redo("taller"), redo("a wider base")), false);
 });

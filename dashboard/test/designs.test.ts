@@ -342,7 +342,7 @@ describe("what the page says of a pick that was recorded", {
 
   before(async () => {
     world = makeWorld();
-    for (const asset of ["bell", "drum", "harp", "gong"])
+    for (const asset of ["bell", "drum", "harp", "gong", "lute"])
       assert.equal(addBatch(world, previewed(world, asset)).code, 0);
     cli(world, "run");
     writeJson(join(world.store, "_pipeline", "settings.json"), RENTALS_ON);
@@ -414,6 +414,24 @@ describe("what the page says of a pick that was recorded", {
     await browser.until(`${toastButton("Pick it again")}?.disabled === false`, "the offer to stay");
     await browser.evaluate(`${toastButton("Close")}.click()`);
     assert.equal(await browser.evaluate(`Boolean(${toastButton("Pick it again")})`), false);
+  });
+
+  test("a recorded pick repeated after the pick of someone else is not called unrecorded", async () => {
+    const queue = join(world.store, "_pipeline", "queue");
+    chmodSync(queue, 0o555);
+    await pickFirst("lute").finally(() => chmodSync(queue, 0o755));
+    assert.equal((await pickAt(base, "lute", 2)).status, 200);
+    await browser.evaluate(
+      "[...document.querySelectorAll('.toast button')].find((button) => /Pick it again/.test(button.textContent)).click()",
+    );
+    await browser.confirm("the pick");
+    const card = "document.querySelector('.toast.decided-since')";
+    await browser.until(card, "the other pick");
+    const said = await browser.evaluate<string>(`${card}.textContent`);
+    assert.match(said, /picked design 2/);
+    assert.match(said, /Your pick of design 1 in round r1 was not made again/);
+    assert.doesNotMatch(said, /not recorded/);
+    assert.equal(picksRecorded("lute"), 2);
   });
 
   test("a pick after which the dashboard failed for an unknown reason may be recorded or not", async () => {

@@ -7382,6 +7382,7 @@ async function pickDesign(
         warning,
         since: [since],
         yours: `Your pick of design ${design} in round ${round}`,
+        outcome: isARepeat ? "was not made again" : undefined,
         anyway: `Pick design ${design} of ${round} anyway`,
         send: () => void pickDesign(holder, clicked, undefined, { since, replace: warning !== undefined }),
       });
