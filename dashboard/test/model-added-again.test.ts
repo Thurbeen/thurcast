@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import { rmSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { beforeEach, describe, test } from "node:test";
 import { cube, scratchFolder, writeGlb, writePng } from "../../core/test/mesh/shapes.ts";
 import { batch, readManifestJson, stage } from "../../core/test/runner/support.ts";
@@ -64,7 +66,7 @@ describe("a model added again with a picture file of its own", () => {
     assert.equal(added.still_asks, "r1/concept");
     assert.match(
       lines(at, ...(await newModel()), "--picture", picture()),
-      /r1\/concept still asks.*--made-from r1\/concept/,
+      /r1\/concept still asks by itself, and approving this model settles it/,
     );
   });
 
@@ -77,4 +79,49 @@ describe("a model added again with a picture file of its own", () => {
     assert.match(error, /--made-from goes with --picture/);
     assert.deepEqual(asked(), ["model-1/game"]);
   });
+});
+
+function draw(round: string, step: string, files: string[]) {
+  const copies = Object.fromEntries(files.map((file) => [file, picture()]));
+  const spec = batch(
+    at.world,
+    `${round}-${step}`,
+    [{ id: ASSET, kind: "item", params: { [step]: { copies } } }],
+    [stage(step, { gate: "owner" })],
+    { round },
+  );
+  answer(at, "batch", "add", fileOf(`${round}-${step}.json`, spec));
+  answer(at, "batch", "run", `${round}-${step}`);
+}
+
+test("a first model keeps the picture that the caller names, also when a newer picture is there", async () => {
+  at = emptyProject();
+  draw("r1", "concept", ["concept.png"]);
+  draw("r2", "concept", ["concept.png"]);
+  const added = answer<Added>(at, ...(await newModel()), "--picture", picture(), "--made-from", "r1/concept");
+  assert.deepEqual(sourceOf(added.round), { round: "r1", stage: "concept" });
+  assert.deepEqual(asked(), [`${added.round}/game`, "r2/concept"].sort());
+});
+
+test("designs that wait for a pick, and a step without a picture, cannot be named", async () => {
+  at = emptyProject();
+  draw("r1", "preview", ["design-1.png", "design-2.png"]);
+  const named = async (step: string) =>
+    refusal(at, ...(await newModel()), "--picture", picture(), "--made-from", step).error;
+  assert.match(await named("r1/preview"), /pick one of the designs/);
+  const manifest = readManifestJson(at.world, ASSET);
+  const made = manifest.rounds.r1?.stages.preview;
+  assert.ok(made);
+  made.outputs = {};
+  writeFileSync(join(at.world.store, ASSET, "manifest.json"), JSON.stringify(manifest));
+  assert.match(await named("r1/preview"), /takes ROUND\/STAGE of a picture/);
+});
+
+test("a picture whose file is gone is not said to ask", async () => {
+  at = emptyProject();
+  draw("r1", "concept", ["concept.png"]);
+  answer(at, ...(await newModel()));
+  rmSync(join(at.world.store, ASSET, "concept", "r1"), { recursive: true });
+  const added = answer<Added>(at, ...(await newModel()), "--picture", picture());
+  assert.equal(added.still_asks, undefined);
 });

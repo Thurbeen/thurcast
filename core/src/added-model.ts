@@ -3,6 +3,8 @@ import { basename, extname } from "node:path";
 import { parseBatch } from "./documents.ts";
 import { inspectImage } from "./references/images.ts";
 import { bytesOf, copied, keepCopies, type Pinned, pinsOf } from "./pinned-copies.ts";
+import { mediaOf } from "./media.ts";
+import { needsAPick } from "./needs-a-pick.ts";
 import { ADDED_MODEL_STAGE } from "./result-type.ts";
 import { isAPicture, type StepOfRound } from "./two-decisions.ts";
 import { loadManifest } from "./runner/plan.ts";
@@ -89,8 +91,11 @@ function pictureNamed(store: string, asset: string, named: string): StepOfRound 
   const [round = "", stage = "", ...more] = named.split("/");
   const rounds = new Map(Object.entries(loadManifest(store, asset)?.rounds ?? {}));
   const record = new Map(Object.entries(rounds.get(round)?.stages ?? {})).get(stage);
-  if (more.length || !record || !isAPicture(stage, record))
+  const isDrawn = record && Object.keys(record.outputs).some((file) => mediaOf(file) === "image");
+  if (more.length || !isDrawn || !isAPicture(stage, record))
     throw new Refusal(`--made-from takes ROUND/STAGE of a picture of ${asset}, and ${named} is none`);
+  if (needsAPick({ stage, outputs: record.outputs }))
+    throw new Refusal(`--made-from ${named}: pick one of the designs of ${asset} first`);
   return { round, stage };
 }
 

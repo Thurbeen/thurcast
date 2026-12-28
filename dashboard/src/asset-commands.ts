@@ -192,12 +192,12 @@ type Added = {
 };
 
 function pictureThatStillAsks(store: string, asset: string): { still_asks?: string } {
-  const picture = askedOfAPerson(store, [asset]).find(({ group }) => group === "2d");
+  const picture = askedOfAPerson(store, [asset]).find(({ group, missing }) => group === "2d" && !missing);
   return picture ? { still_asks: `${picture.round}/${picture.stage}` } : {};
 }
 
 const stillAsksText = (step: string) =>
-  `\n${step} still asks by itself: when a model was made from it, say so with --made-from ${step}`;
+  `\n${step} still asks by itself, and approving this model settles it. A model made from a changed copy of it can say so when it is added: --made-from ${step}`;
 
 const addModel: Command["run"] = async ({ args, values, scope }): Promise<Added> => {
   const { config, agentTask } = scope();
