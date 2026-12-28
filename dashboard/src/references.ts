@@ -238,11 +238,14 @@ export function uploadEntry(asked: Asked, body: unknown) {
 }
 
 export function editEntry(asked: Asked, body: unknown) {
-  const { id, ...fields } = fieldsOf(body);
+  const { id, was, ...fields } = fieldsOf(body);
   return refusing(async () =>
     answeredEntry(
       asked.config,
-      await editReference(asked.config.store, ideaIdIn(asked.config, { id }), editIn(fields), limitsOf(asked)),
+      await editReference(asked.config.store, ideaIdIn(asked.config, { id }), editIn(fields), {
+        ...limitsOf(asked),
+        ...(was === undefined ? {} : { was: editIn(fieldsOf(was)) }),
+      }),
     ),
   );
 }

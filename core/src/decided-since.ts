@@ -14,6 +14,7 @@ const DID: Record<Review["decision"], string> = {
 };
 
 const whole = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyle: "short" });
+export const dayAndTime = (at: string) => whole.format(new Date(at));
 const said = (comment: string) => (comment ? `: “${comment}”` : "");
 
 export const isSameTime = (a: After, b: After) =>
@@ -29,7 +30,7 @@ export function refuseUnlessItFollows(asset: string, after: After | undefined, l
   if (after === undefined || isSameTime(after, last?.at ?? null)) return;
   if (!last) throw new DecidedSince(`the decision on ${asset} was withdrawn`, null);
   const { decision, by, at, comment } = last;
-  throw new DecidedSince(`${asset} was ${DID[decision]} by ${by} on ${whole.format(new Date(at))}${said(comment)},`, {
+  throw new DecidedSince(`${asset} was ${DID[decision]} by ${by} on ${dayAndTime(at)}${said(comment)},`, {
     decision,
     by,
     at,
