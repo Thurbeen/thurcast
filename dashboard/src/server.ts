@@ -141,11 +141,6 @@ const NO_PROJECT_YET: Message = {
   text: "Create the first one at /welcome.",
   link: { to: "/welcome", label: "Set up Thurcast" },
 };
-const UNKNOWN_HOST: Message = {
-  status: 421,
-  title: "Unknown host name",
-  text: "The dashboard does not answer to this name. Start it with --allowed-host and the name to add it.",
-};
 const FAILED: Message = {
   status: 500,
   title: "Something broke",
@@ -154,8 +149,10 @@ const FAILED: Message = {
 };
 
 function sendMessage(req: IncomingMessage, res: ServerResponse, { status, title, text, link }: Message) {
-  if (!req.headers.accept?.includes("text/html")) return send(res, status, "text/plain", `${title}: ${text}`);
-  const page = readFileSync(join(DIST, "message.html"), "utf8")
+  const template = join(DIST, "message.html");
+  if (!req.headers.accept?.includes("text/html") || !existsSync(template))
+    return send(res, status, "text/plain", `${title}: ${text}`);
+  const page = readFileSync(template, "utf8")
     .replaceAll("{{title}}", title)
     .replace("{{text}}", text)
     .replace("{{link}}", link ? `<a class="btn approve" href="${link.to}">${link.label}</a>` : "");
@@ -614,7 +611,8 @@ export function serve(load: () => Dashboard | undefined, configFile: string, nam
     for (const stream of openStreams) stream.end();
   };
   return async (req: IncomingMessage, res: ServerResponse) => {
-    if (!addressedHere(req.headers.host, names, port)) return sendMessage(req, res, UNKNOWN_HOST);
+    if (!addressedHere(req.headers.host, names, port))
+      return send(res, 421, "text/plain", "unknown host name: add it with --allowed-host");
     const { pathname } = new URL(req.url ?? "/", "http://localhost");
     try {
       if (pathname === "/welcome" || pathname === "/api/onboarding" || pathname.startsWith("/api/onboarding/"))
@@ -645,7 +643,8 @@ export function handler(dashboard: Dashboard, names: Set<string>, port: number) 
   const device = watchDevice(first);
   return async (req: IncomingMessage, res: ServerResponse) => {
     const url = new URL(req.url ?? "/", "http://localhost");
-    if (!addressedHere(req.headers.host, names, port)) return sendMessage(req, res, UNKNOWN_HOST);
+    if (!addressedHere(req.headers.host, names, port))
+      return send(res, 421, "text/plain", "unknown host name: add it with --allowed-host");
     const scoped = PROJECT_PATH.exec(url.pathname);
     const config = scoped ? dashboard.projects.find((project) => project.id === scoped[1]) : first;
     if (!config) return sendMessage(req, res, NO_SUCH_PROJECT);

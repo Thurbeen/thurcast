@@ -17,6 +17,7 @@
   };
 
   document.addEventListener("scheme-chosen", drawScheme);
+  document.addEventListener("DOMContentLoaded", drawScheme);
   window.addEventListener("focus", drawScheme);
   drawScheme();
 }

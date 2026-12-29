@@ -105,7 +105,7 @@ describe("the page is light or dark as the person chose", {
   });
 
   test("the browser runs the choice before it reads the styles", () => {
-    for (const page of ["index.html", "welcome.html"]) {
+    for (const page of ["index.html", "welcome.html", "message.html"]) {
       const html = readFileSync(join(import.meta.dirname, "..", "dist", page), "utf8");
       const script = html.indexOf('<script src="/scheme.js"></script>');
       assert.ok(script > 0 && script < html.indexOf('rel="stylesheet"'), page);

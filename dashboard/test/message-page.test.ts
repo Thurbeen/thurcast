@@ -69,20 +69,18 @@ describe("a page that is not there", () => {
       link: "/welcome",
     },
     {
-      name: "a host name it does not know",
+      name: "a request that fails",
       at: () => withProject,
-      path: "/",
-      host: "elsewhere.test",
-      status: 421,
-      says: "--allowed-host",
+      path: "/img/%E0",
+      status: 500,
+      says: "Something broke",
+      link: "/",
     },
   ];
 
-  for (const { name, at, path, host, status, says, link } of cases) {
-    const headers = (accept: string) => ({ accept, ...(host ? { host } : {}) });
-
+  for (const { name, at, path, status, says, link } of cases) {
     test(`${name}: a person gets a page that says so`, async () => {
-      const answer = await ask(at().port, path, headers(AS_A_PERSON));
+      const answer = await ask(at().port, path, { accept: AS_A_PERSON });
       assert.equal(answer.status, status);
       assert.equal(answer.type, "text/html; charset=utf-8");
       assert.match(answer.body, new RegExp(says));
@@ -91,12 +89,19 @@ describe("a page that is not there", () => {
     });
 
     test(`${name}: a program gets one line of text`, async () => {
-      const answer = await ask(at().port, path, headers("*/*"));
+      const answer = await ask(at().port, path, { accept: "*/*" });
       assert.equal(answer.status, status);
       assert.equal(answer.type, "text/plain");
       assert.doesNotMatch(answer.body, /[<\n]/);
     });
   }
+
+  test("a host name it does not know gets one line of text, which needs nothing else from here", async () => {
+    const answer = await ask(withProject.port, "/", { accept: AS_A_PERSON, host: "elsewhere.test" });
+    assert.equal(answer.status, 421);
+    assert.equal(answer.type, "text/plain");
+    assert.match(answer.body, /--allowed-host/);
+  });
 
   test("in a browser it wears the page's colours, fits a phone and leads back", {
     skip: chromium ? false : "no Chromium found: set CHROME_BIN to run the browser checks",
@@ -119,6 +124,15 @@ describe("a page that is not there", () => {
           assert.ok(seen.target >= 44, `${viewport.name}: the link is ${seen.target} px high`);
         }
       }
+      await browser.send("Emulation.setEmulatedMedia", {
+        features: [{ name: "prefers-color-scheme", value: "dark" }],
+      });
+      await browser.evaluate("document.cookie = 'scheme=light; path=/'");
+      await browser.open(`${withProject.base}/nowhere`, "document.querySelector('.welcome-logo')?.currentSrc");
+      await browser.until(
+        "document.querySelector('.welcome-logo').currentSrc.endsWith('/mark-light.svg')",
+        "the logo for the chosen ground",
+      );
       await browser.evaluate("document.querySelector('main a').click()");
       await browser.until("location.pathname.startsWith('/p/demo/')", "the first project");
     } finally {
