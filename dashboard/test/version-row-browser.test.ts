@@ -4,7 +4,7 @@ import { rmSync } from "node:fs";
 import { join } from "node:path";
 import { after, before, describe, test } from "node:test";
 import { setTimeout as pause } from "node:timers/promises";
-import { Browser, findChromium, VIEWPORTS, type Viewport } from "./browser.ts";
+import { Browser, RED_WITHOUT_A_CONTROL, findChromium, VIEWPORTS, type Viewport } from "./browser.ts";
 import { startDashboard } from "./dashboard-server.ts";
 import { REMADE, addRemadeAsset, standInBlender, storeOfModels, type StandInBlender } from "./model-store.ts";
 import { answer, fileOf, type Side } from "./command-support.ts";
@@ -42,7 +42,7 @@ const CORAL = `(() => {
   const tone = getComputedStyle(probe).color;
   probe.remove();
   return [...document.querySelectorAll('body *')]
-    .filter((e) => e.getBoundingClientRect().width > 1 && !e.closest('[inert]') && [getComputedStyle(e).backgroundColor, getComputedStyle(e).borderTopColor].includes(tone))
+    .filter((e) => e.getBoundingClientRect().width > 1 && !e.closest('[inert]') && !e.matches(${JSON.stringify(RED_WITHOUT_A_CONTROL)}) && [getComputedStyle(e).backgroundColor, getComputedStyle(e).borderTopColor].includes(tone))
     .map((e) => e.textContent.trim());
 })()`;
 

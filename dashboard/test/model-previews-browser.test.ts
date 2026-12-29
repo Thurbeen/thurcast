@@ -111,7 +111,7 @@ for (const viewport of [sized("laptop"), sized("phone-390")])
       }
       await browser.send("Emulation.setEmulatedMedia", { features: [] });
       assert.equal(seen.size, 1, [...seen].join("\n"));
-      assert.match([...seen][0] ?? "", /radial-gradient/);
+      assert.equal([...seen][0], "rgb(38, 38, 38) none");
       await browser.open(`${page}/assets?type=3d`, isDrawn(tile(DENSE)));
     });
 

@@ -8,7 +8,7 @@ import { AGENT_TASK_HEADER } from "../../core/src/capabilities.ts";
 import { REQUESTS_FILE } from "../../core/src/regenerate-requests.ts";
 import { creations, enabled, rentalWorld, startProvider, writeSettings } from "../../core/test/rental/support.ts";
 import { batch, fakeWorker, stage, tempDir } from "../../core/test/runner/support.ts";
-import { Browser, findChromium, VIEWPORTS, type Viewport } from "./browser.ts";
+import { Browser, RED_WITHOUT_A_CONTROL, findChromium, VIEWPORTS, type Viewport } from "./browser.ts";
 import { answer, fileOf, type Side } from "./command-support.ts";
 import { startDashboard } from "./dashboard-server.ts";
 import {
@@ -48,7 +48,7 @@ const CORAL = `(() => {
   const tone = getComputedStyle(probe).color;
   probe.remove();
   return [...document.querySelectorAll('body *')]
-    .filter((e) => e.getBoundingClientRect().width > 1 && [getComputedStyle(e).backgroundColor, getComputedStyle(e).borderTopColor].includes(tone))
+    .filter((e) => e.getBoundingClientRect().width > 1 && !e.matches(${JSON.stringify(RED_WITHOUT_A_CONTROL)}) && [getComputedStyle(e).backgroundColor, getComputedStyle(e).borderTopColor].includes(tone))
     .map((e) => e.textContent.trim());
 })()`;
 

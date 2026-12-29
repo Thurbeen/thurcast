@@ -96,6 +96,11 @@ describe("a new asset from chosen ideas", {
     assert.match(text, /1 of 3 pictures/);
     assert.match(text, /v1, confirmed/);
     assert.deepEqual(await browser.evaluate(TICKED), ["Lagoon"]);
+    assert.equal(
+      await browser.evaluate("getComputedStyle(document.querySelector('.new-asset-ideas img')).backgroundColor"),
+      "rgb(207, 207, 207)",
+      "the ground of an offered picture is the picture grey",
+    );
 
     await create("Rope coil", "A coil of thick rope");
     await browser.until("location.search.includes('asset=Rope-coil')", "the new asset to open");

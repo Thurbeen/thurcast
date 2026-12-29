@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { after, before, describe, test } from "node:test";
 import { scratchFolder, writePng } from "../../core/test/mesh/shapes.ts";
 import { addBatch, batch, cli, makeWorld, stage, tempDir } from "../../core/test/runner/support.ts";
-import { Browser, findChromium, VIEWPORTS } from "./browser.ts";
+import { Browser, RED_WITHOUT_A_CONTROL, findChromium, VIEWPORTS } from "./browser.ts";
 import { startDashboard } from "./dashboard-server.ts";
 
 const chromium = findChromium();
@@ -21,7 +21,7 @@ const CORAL_IN = (scope: string) => `(() => {
   probe.remove();
   const shown = (e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(e).visibility !== "hidden"; };
   const ownText = (e) => [...e.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim());
-  const wears = (e) => { const s = getComputedStyle(e); return s.backgroundColor === tone || (s.color === tone && ownText(e)) || (s.borderTopColor === tone && parseFloat(s.borderTopWidth) > 0); };
+  const wears = (e) => { if (e.matches(${JSON.stringify(RED_WITHOUT_A_CONTROL)})) return false; const s = getComputedStyle(e); return s.backgroundColor === tone || (s.color === tone && ownText(e)) || (s.borderTopColor === tone && parseFloat(s.borderTopWidth) > 0); };
   return [...document.querySelectorAll("${scope} *")].filter(shown).filter(wears).map((e) => e.textContent.trim());
 })()`;
 

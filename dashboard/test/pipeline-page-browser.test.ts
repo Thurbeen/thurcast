@@ -5,8 +5,9 @@ import { join } from "node:path";
 import { after, before, describe, test } from "node:test";
 import { scratchFolder, writePng } from "../../core/test/mesh/shapes.ts";
 import { addBatch, batch, cli, makeWorld, stage, tempDir } from "../../core/test/runner/support.ts";
-import { Browser, findChromium, VIEWPORTS, type Viewport } from "./browser.ts";
+import { Browser, RED_WITHOUT_A_CONTROL, findChromium, VIEWPORTS, type Viewport } from "./browser.ts";
 import { startDashboard } from "./dashboard-server.ts";
+import { contrast, rgbOf } from "./theme-support.ts";
 
 const chromium = findChromium();
 const DESKTOP = VIEWPORTS.find((v) => v.name === "desktop") as Viewport;
@@ -23,7 +24,7 @@ const CORAL = `(() => {
   const tone = getComputedStyle(probe).color;
   probe.remove();
   const ownText = (e) => [...e.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim());
-  const wears = (e) => { const s = getComputedStyle(e); return s.backgroundColor === tone || (s.color === tone && ownText(e)) || (s.borderTopColor === tone && parseFloat(s.borderTopWidth) > 0); };
+  const wears = (e) => { if (e.matches(${JSON.stringify(RED_WITHOUT_A_CONTROL)})) return false; const s = getComputedStyle(e); return s.backgroundColor === tone || (s.color === tone && ownText(e)) || (s.borderTopColor === tone && parseFloat(s.borderTopWidth) > 0); };
   const coral = [...document.querySelectorAll("body *")].filter(visible).filter(wears);
   return coral.filter((e) => !coral.some((outer) => outer !== e && outer.contains(e)))
     .map((e) => ({ control: e.matches("a, button, summary, input"), card: Boolean(e.closest(".next-decision")), text: e.textContent.trim() }));
@@ -49,12 +50,17 @@ describe("the Pipeline page: stations with pictures, one next decision and the s
     assert.equal(cli(world, "run").code, 0);
     const config = join(tempDir("dashboard-pipeline-page"), "dashboard.json");
     const quiet = makeWorld();
+    const broken = makeWorld();
+    const outOfMemory = { id: "crate", kind: "prop", params: { concept: { fail: "the worker ran out of memory" } } };
+    assert.equal(addBatch(broken, batch(broken, "props-2", [outOfMemory], stages)).code, 0);
+    cli(broken, "run");
     writeFileSync(
       config,
       JSON.stringify({
         projects: [
           { id: "demo", name: "Demo", store: world.store },
           { id: "quiet", name: "Quiet", store: quiet.store },
+          { id: "broken", name: "Broken", store: broken.store },
         ],
       }),
     );
@@ -95,6 +101,16 @@ describe("the Pipeline page: stations with pictures, one next decision and the s
         new RegExp(`^(${ASSETS.join("|")})$`),
       );
     }
+  });
+
+  test("the failed count of a selected step stays readable", async () => {
+    await browser.viewport(DESKTOP);
+    const count = `document.querySelector('.stage-col[aria-pressed="true"] .station-count.s-failed')`;
+    await browser.open(`${dashboard.base}/p/broken/pipeline?stage=concept`, count);
+    const [ink, ground] = await browser.evaluate<[string, string]>(
+      `[getComputedStyle(${count}).color, getComputedStyle(${count}.closest('.stage-col')).backgroundColor]`,
+    );
+    assert.ok(contrast(rgbOf(ink), rgbOf(ground)) >= 4.5, `${ink} on ${ground}`);
   });
 
   test("with nothing waiting, Start a run is the one coral control", async () => {

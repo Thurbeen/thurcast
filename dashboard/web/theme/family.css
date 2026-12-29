@@ -1,0 +1,23 @@
+/*
+ * The family's colours, from website/css/variables.css of https://github.com/Thurbeen/thurbox
+ * MIT License, Copyright (c) 2026 Thurbeen
+ * Written by dashboard/scripts/family-theme.ts: do not edit.
+ */
+:root {
+  --family-bg-primary: light-dark(#f6f1ea, #15120f);
+  --family-bg-secondary: light-dark(#ede5da, #1e1a16);
+  --family-bg-card: light-dark(#fffcf7, #1e1a16);
+  --family-bg-code: light-dark(#fbf7f1, #0d0b09);
+  --family-bg-hover: light-dark(#e6dccf, #2a241e);
+  --family-text-primary: light-dark(#1d1915, #e0e0e0);
+  --family-text-secondary: light-dark(#463e36, #a0a0a0);
+  --family-text-muted: light-dark(#6a5f53, #948a7d);
+  --family-accent: light-dark(#c41a10, #ff5c54);
+  --family-green: light-dark(#19701d, #6eff6e);
+  --family-yellow: light-dark(#8a5a00, #ffb627);
+  --family-blue: light-dark(#00658a, #00d9ff);
+  --family-border: light-dark(#d3c7b8, #36302a);
+  --family-hud-bg: light-dark(#ebe2d6, #14110e);
+  --family-hud-edge: light-dark(#c7b8a5, #3a322b);
+  --family-on-green: light-dark(#fff, #0a2e0a);
+}

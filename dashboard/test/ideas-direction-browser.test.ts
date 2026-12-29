@@ -432,6 +432,11 @@ describe("the Direction tab", {
       await openTab(`document.querySelector('${button("confirm")}')`);
       assert.ok(await browser.evaluate("document.documentElement.scrollWidth <= innerWidth"), name);
     }
+    assert.equal(
+      await browser.evaluate("getComputedStyle(document.querySelector('.direction-leads img')).backgroundColor"),
+      "rgb(207, 207, 207)",
+      "the ground of a leading picture is the picture grey",
+    );
     await browser.clickAt(`.direction-leads a[href*="${idea.id}"]`);
     await browser.until("document.querySelector('.idea-panel')", "the idea");
     await browser.evaluate("history.back()");

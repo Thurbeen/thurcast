@@ -16,6 +16,9 @@ export const VIEWPORTS: Viewport[] = [
   { name: "landscape-844", width: 844, height: 390, touch: true },
 ];
 
+export const RED_WITHOUT_A_CONTROL =
+  ":is(.s-failed, .sev-major, .machine-pulse i, h1, h1 :not(a, button), h2, h2 :not(a, button), [aria-current] .ic, [aria-current] .ic *)";
+
 export function findChromium(): string | undefined {
   const candidates = [
     process.env.CHROME_BIN,
@@ -78,6 +81,7 @@ export class Browser {
           ? ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"]
           : ["--disable-gpu"]),
         "--hide-scrollbars",
+        "--disable-lcd-text",
         ...(options.plainHttpHost ? [`--host-resolver-rules=MAP ${options.plainHttpHost} 127.0.0.1`] : []),
         "about:blank",
       ],
