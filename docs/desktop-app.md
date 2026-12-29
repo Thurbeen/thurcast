@@ -21,7 +21,7 @@ app (Tauri, Rust) ──spawns──► node dashboard/src/server.ts --host 127.
 
 ## Icon
 
-`brand/icon.svg` is the master and `brand/icon-small.svg` the drawing used below 48 px, where the master's tree is too fine to read. The builds export the PNGs with the Tauri CLI through `brand/icons.ts`; none is committed, and the tests fail on a PNG that is missing, the wrong size or not exported from the current SVG. `tauri::generate_context!` reads the icons at compile time, so a plain `cargo build` needs `npm run icons` in `app/` first.
+`brand/icon.svg` is the master and `brand/icon-small.svg` the drawing used below 48 px, where the master's tree is too fine to read. The builds export the PNGs with the Tauri CLI through `brand/icons.ts`; none of these exports is committed, and the tests fail on a PNG that is missing, the wrong size or not exported from the current SVG. `tauri::generate_context!` reads the icons at compile time, so a plain `cargo build` needs `npm run icons` in `app/` first.
 
 `brand/icon-animated.svg` is the master with a short animation, for the dashboard's setup page. It plays once, ends as the master and stays still under reduced motion. `node brand/animated-icon.ts` draws it from the master; run it after a change to `brand/icon.svg`, or the dashboard tests fail.
 
