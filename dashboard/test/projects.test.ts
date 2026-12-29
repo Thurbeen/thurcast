@@ -4,7 +4,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { after, before, describe, test } from "node:test";
-import { fileOf, SMALL } from "../../brand/icons.ts";
+import { fileOf, MASTER } from "../../brand/icons.ts";
 import { loadDashboard } from "../src/config.ts";
 import { Browser, findChromium, VIEWPORTS } from "./browser.ts";
 import { startDashboard } from "./dashboard-server.ts";
@@ -91,21 +91,21 @@ describe("a dashboard of several projects", () => {
     rmSync(root, { recursive: true, force: true });
   });
 
-  test("the page links the small icon as its favicon and a web app manifest named like the dashboard", async () => {
+  test("the page links the family's icon as its favicon and a web app manifest named like the dashboard", async () => {
     const html = await (await fetch(`${base}/`)).text();
     const links = [...html.matchAll(/<link rel="([\w-]+)" href="([^"]+)"/g)].map(([, rel, href]) => [rel, href]);
     assert.deepEqual(
       links.filter(([rel]) => rel !== "stylesheet"),
       [
-        ["icon", "/icon-small.svg"],
+        ["icon", "/icon.svg"],
         ["icon", `/${fileOf(32)}`],
         ["apple-touch-icon", `/${fileOf(180)}`],
         ["manifest", "/manifest.webmanifest"],
       ],
     );
-    const favicon = await fetch(`${base}/icon-small.svg`);
+    const favicon = await fetch(`${base}/icon.svg`);
     assert.equal(favicon.headers.get("content-type"), "image/svg+xml; charset=utf-8");
-    assert.equal(await favicon.text(), readFileSync(SMALL, "utf8"));
+    assert.equal(await favicon.text(), readFileSync(MASTER, "utf8"));
     const response = await fetch(`${base}/manifest.webmanifest`);
     assert.equal(response.headers.get("content-type"), "application/manifest+json; charset=utf-8");
     const manifest = (await response.json()) as { name: string; icons: { src: string; type: string }[] };

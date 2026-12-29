@@ -14,6 +14,6 @@ Thurcast's logo, one of a family the Thurbeen projects share. The rules for usin
 
 `-light` is for a light ground and `-dark` for a dark one. A moving file loops every 6 s with CSS inside the SVG and stays still for a reader who asked for reduced motion. No file loads anything from outside itself.
 
-The desktop app and the dashboard do not use these files yet. They still build from `brand/icon.svg`, `brand/icon-small.svg` and `brand/icon-animated.svg`, the earlier icon, until they are moved over. `brand/family/icon.svg` is a different drawing from `brand/icon.svg`.
+The desktop app and the browser tab take their icon from `icon.svg`, through `brand/icons.ts`. The dashboard's setup page shows the moving mark.
 
 `dashboard/test/brand-family.test.ts` checks the files in this folder.
