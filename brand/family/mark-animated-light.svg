@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="thurcast mark">
+<style>
+.lit,.turn,.pulse{opacity:0}
+@media (prefers-reduced-motion:no-preference){
+.lit1{animation:lit1 6s linear infinite}.lit2{animation:lit2 6s linear infinite}.lit3{animation:lit3 6s linear infinite}
+.turn0{animation:turn0 6s step-end infinite}.turn1{animation:turn1 6s step-end infinite}.turn2{animation:turn2 6s step-end infinite}.turn3{animation:turn3 6s step-end infinite}.turn4{animation:turn4 6s step-end infinite}.turn5{animation:turn5 6s step-end infinite}
+}
+@keyframes lit1{0%,33.33%{opacity:0}35.83%{opacity:1}46.67%{opacity:0}}
+@keyframes lit2{0%,38.33%{opacity:0}40.83%{opacity:1}51.67%{opacity:0}}
+@keyframes lit3{0%,43.33%{opacity:0}45.83%{opacity:1}56.67%{opacity:0}}
+@keyframes turn0{10%{opacity:0}19.17%{opacity:1}}
+@keyframes turn1{10%{opacity:1}11.83%{opacity:0}}
+@keyframes turn2{11.83%{opacity:1}13.67%{opacity:0}}
+@keyframes turn3{13.67%{opacity:1}15.5%{opacity:0}}
+@keyframes turn4{15.5%{opacity:1}17.33%{opacity:0}}
+@keyframes turn5{17.33%{opacity:1}19.17%{opacity:0}}
+</style>
+<rect x="6" y="7" width="52" height="27" rx="8" fill="#1a080a"/><rect x="7.25" y="8.25" width="49.5" height="24.5" rx="6.75" fill="none" stroke="#ff5c54" stroke-width="2.5"/><g class="turn0"><path d="M40.4 15.6L32 20.39L23.6 15.6L32 10.81Z" fill="#6eff6e"/><path d="M40.4 15.6L32 20.39V29.59L40.4 24.8Z" fill="#23862f"/><path d="M32 20.39L23.6 15.6V24.8L32 29.59Z" fill="#3cc84a"/></g><g class="turn turn1"><path d="M40.11 16.84L29.83 20.22L23.89 14.36L34.17 10.98Z" fill="#6eff6e"/><path d="M40.11 16.84L29.83 20.22V29.42L40.11 26.04Z" fill="#279134"/><path d="M29.83 20.22L23.89 14.36V23.56L29.83 29.42Z" fill="#3cc84a"/></g><g class="turn turn2"><path d="M39.27 17.99L27.8 19.75L24.73 13.21L36.2 11.45Z" fill="#6eff6e"/><path d="M39.27 17.99L27.8 19.75V28.95L39.27 27.19Z" fill="#2b9c38"/><path d="M27.8 19.75L24.73 13.21V22.41L27.8 28.95Z" fill="#3cc84a"/></g><g class="turn turn3"><path d="M37.94 18.99L26.06 18.99L26.06 12.21L37.94 12.21Z" fill="#6eff6e"/><path d="M37.94 18.99L26.06 18.99V28.19L37.94 28.19Z" fill="#30a73d"/></g><g class="turn turn4"><path d="M36.2 19.75L24.73 17.99L27.8 11.45L39.27 13.21Z" fill="#6eff6e"/><path d="M36.2 19.75L24.73 17.99V27.19L36.2 28.95Z" fill="#34b241"/><path d="M39.27 13.21L36.2 19.75V28.95L39.27 22.41Z" fill="#23862f"/></g><g class="turn turn5"><path d="M34.17 20.22L23.89 16.84L29.83 10.98L40.11 14.36Z" fill="#6eff6e"/><path d="M34.17 20.22L23.89 16.84V26.04L34.17 29.42Z" fill="#38bd46"/><path d="M40.11 14.36L34.17 20.22V29.42L40.11 23.56Z" fill="#23862f"/></g><path d="M32 34V40M14 40H50M14 40V44M32 40V44M50 40V44" fill="none" stroke="#c41a10" stroke-width="1.8" stroke-linecap="round"/><rect x="9" y="45" width="10" height="10" rx="2.5" fill="#1a080a" stroke="#6eff6e" stroke-width="2.2"/><rect x="9" y="45" width="10" height="10" rx="2.5" class="lit lit1" fill="#6eff6e" stroke="#6eff6e" stroke-width="2.2"/><rect x="27" y="45" width="10" height="10" rx="2.5" fill="#1a080a" stroke="#ffb627" stroke-width="2.2"/><rect x="27" y="45" width="10" height="10" rx="2.5" class="lit lit2" fill="#ffb627" stroke="#ffb627" stroke-width="2.2"/><rect x="45" y="45" width="10" height="10" rx="2.5" fill="#1a080a" stroke="#ff5c54" stroke-width="2.2"/><rect x="45" y="45" width="10" height="10" rx="2.5" class="lit lit3" fill="#ff5c54" stroke="#ff5c54" stroke-width="2.2"/>
+</svg>
