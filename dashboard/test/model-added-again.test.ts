@@ -7,7 +7,7 @@ import { cube, scratchFolder, writeGlb, writePng } from "../../core/test/mesh/sh
 import { batch, readManifestJson, stage } from "../../core/test/runner/support.ts";
 import { answer, emptyProject, fileOf, lines, refusal, shownIn, shownNow, type Side } from "./command-support.ts";
 
-type Added = { round: string; still_asks?: string; approving_settles_it?: boolean };
+type Added = { round: string; still_asks?: string; approving_settles_it?: boolean; state: string; reason?: string };
 type Status = { waiting: { asset: string; round: string; stage: string }[] };
 
 const outside = scratchFolder();
@@ -141,6 +141,20 @@ test("a model beside a kept version says that its approval closes the picture of
   const { sheet } = answer<{ sheet: unknown }>(at, "asset", "compare", ASSET, "1", "2");
   answer(at, "review", "approve", ASSET, added.round, "game", ...shownIn(sheet, "game", added.round));
   assert.ok(!asked().includes("r1/render"));
+});
+
+test("a new model beside a kept version that waits says that Review asks for the kept one first", async () => {
+  at = emptyProject();
+  draw("r1", "concept", ["concept.png"]);
+  const first = answer<Added>(at, ...(await newModel()));
+  assert.deepEqual([first.state, first.reason], ["waiting for you", undefined]);
+  keepVersion(at.world.store, ASSET, { version: 1, kept_by: "owner", was: 1 });
+  const again = await newModel();
+  const added = answer<Added>(at, ...again, "--picture", picture());
+  assert.deepEqual([added.state, added.reason], ["not asked yet", "asked after Version 1, which you keep"]);
+  assert.deepEqual(asked(), ["model-1/game"]);
+  const text = lines(at, ...(await newModel()), "--picture", picture());
+  assert.match(text, /the model is added, not asked yet \(asked after Version 1, which you keep\)/);
 });
 
 test("a picture whose file is gone is not said to ask", async () => {

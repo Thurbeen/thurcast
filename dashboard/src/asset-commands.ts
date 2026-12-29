@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { askedOfAPerson } from "../../core/src/asked-steps.ts";
+import { askedOfAPerson, type WhenAsked, whenAsked } from "../../core/src/asked-steps.ts";
 import type { Origin } from "../../core/src/attached.ts";
 import { addedModelBatch } from "../../core/src/added-model.ts";
 import { fileIn, placeOf } from "../../core/src/bulk.ts";
@@ -190,7 +190,8 @@ type Added = {
   round: string;
   stage: string;
   has_picture: boolean;
-  state: "waiting for you" | "queued";
+  state: WhenAsked["state"] | "queued";
+  reason?: string;
   next: string;
 } & Partial<StillAsks>;
 
@@ -251,7 +252,7 @@ const addModel: Command["run"] = async ({ args, values, scope }): Promise<Added>
   return {
     ...added,
     ...pictureThatStillAsks(store, asset, batch.round),
-    state: "waiting for you",
+    ...whenAsked(store, asset, { round: batch.round, stage: ADDED_MODEL_STAGE }),
     next: commandIn(scope(), `review approve ${asset} ${batch.round} ${ADDED_MODEL_STAGE}`),
   };
 };
@@ -328,7 +329,7 @@ export const ASSET_COMMANDS: Record<string, Command> = {
     usage: "asset add-model ASSET MODEL.glb",
     help: "add a finished .glb made elsewhere as the 3D result of ASSET, to review like any other: --still RENDER.png is a render kept with the model, while the lists show the preview Thurcast draws, --picture FILE the picture it was made from, by default the current one of the asset, --made-from ROUND/STAGE names the picture of the asset that FILE comes from, such as for a cutout, so that both are one decision, --kind KIND is needed for an asset that is not in the project yet, and --made-with TEXT and --licence TEXT record what made it and under which licence; the files are copied, and nothing is rented",
     run: addModel,
-    line: ({ asset, state, next, has_picture, still_asks, approving_settles_it = false }: Added) =>
-      `${asset}: the model is added, ${state}${has_picture ? "" : ", with no picture linked"}${still_asks ? stillAsksText({ still_asks, approving_settles_it }) : ""}\nnext: ${next}`,
+    line: ({ asset, state, reason, next, has_picture, still_asks, approving_settles_it = false }: Added) =>
+      `${asset}: the model is added, ${state}${reason ? ` (${reason})` : ""}${has_picture ? "" : ", with no picture linked"}${still_asks ? stillAsksText({ still_asks, approving_settles_it }) : ""}\nnext: ${next}`,
   },
 };

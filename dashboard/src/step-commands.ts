@@ -1,3 +1,4 @@
+import { type WhenAsked, whenAsked } from "../../core/src/asked-steps.ts";
 import { resolve } from "node:path";
 import { NAME } from "../../core/src/compat.ts";
 import { ownStepBatch } from "../../core/src/own-step.ts";
@@ -15,7 +16,7 @@ type StepRun = {
   stage: string;
   batch: string;
   round?: string;
-  state: "waiting for you" | "queued";
+  state: WhenAsked["state"] | "queued";
   reason?: string;
   next: string;
 };
@@ -77,7 +78,7 @@ const runStep: Command["run"] = async ({ args, values, scope }): Promise<StepRun
   return {
     ...queued,
     round,
-    state: "waiting for you",
+    ...whenAsked(store, asset, { round, stage }),
     next: commandIn(scope(), `review approve ${asset} ${round} ${stage}`),
   };
 };

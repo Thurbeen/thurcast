@@ -343,6 +343,19 @@ function readAskedOfAPerson(store: string, only: Set<string> | undefined): Asked
   });
 }
 
+export type WhenAsked = { state: "waiting for you" } | { state: "not asked yet"; reason: string };
+
+export function whenAsked(store: string, asset: string, step: StepOfRound): WhenAsked {
+  const reviewed = reviewedAsset(store, asset);
+  if (!reviewed) return { state: "waiting for you" };
+  const { manifest, decisions } = reviewed;
+  const undecided = undecidedSteps(store, manifest, decisions, entriesOf(store, asset));
+  const versions = versionsOf(manifest, fixedNumbers(store));
+  const { asksNothing } = whatReviewAsks(asset, versions, undecided, keptVersion(store, asset)?.version);
+  const notAsked = asksNothing.find(isSameStep(step));
+  return notAsked ? { state: "not asked yet", reason: notAsked.why } : { state: "waiting for you" };
+}
+
 export const DECISIONS_OF_AN_ASSET = ["picture", "model"] as const;
 export type DecisionOfAnAsset = (typeof DECISIONS_OF_AN_ASSET)[number];
 
