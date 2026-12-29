@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
+import { askedOfAPerson } from "../../core/src/asked-steps.ts";
 import type { Origin } from "../../core/src/attached.ts";
 import { addedModelBatch } from "../../core/src/added-model.ts";
 import { fileIn, placeOf } from "../../core/src/bulk.ts";
@@ -7,6 +8,10 @@ import { NAME } from "../../core/src/compat.ts";
 import { kindOf } from "../../core/src/project/index.ts";
 import { refusingInWords } from "../../core/src/references/create.ts";
 import { sha256Of } from "../../core/src/references/library.ts";
+import { loadManifest } from "../../core/src/runner/plan.ts";
+import { coveringVersion } from "../../core/src/two-decisions.ts";
+import { versionsOf } from "../../core/src/versions.ts";
+import { fixedNumbers } from "../../core/src/version-numbers.ts";
 import { ADDED_MODEL_STAGE, isResultType, RESULT_TYPES, type ResultType } from "../../core/src/result-type.ts";
 import { isHeld, runnerLockName } from "../../core/src/runner/lock.ts";
 import { agentNamed, COMMAND_LINE_AGENT } from "../../core/src/run-starter.ts";
@@ -187,7 +192,25 @@ type Added = {
   has_picture: boolean;
   state: "waiting for you" | "queued";
   next: string;
-};
+} & Partial<StillAsks>;
+
+type StillAsks = { still_asks: string; approving_settles_it: boolean };
+
+function pictureThatStillAsks(store: string, asset: string, round: string): StillAsks | undefined {
+  const picture = askedOfAPerson(store, [asset]).find(({ group, missing }) => group === "2d" && !missing);
+  if (!picture) return undefined;
+  const manifest = loadManifest(store, asset);
+  const model = { round, stage: ADDED_MODEL_STAGE };
+  return {
+    still_asks: `${picture.round}/${picture.stage}`,
+    approving_settles_it:
+      manifest !== undefined &&
+      coveringVersion(versionsOf(manifest, fixedNumbers(store)), [model], picture) !== undefined,
+  };
+}
+
+const stillAsksText = ({ still_asks: step, approving_settles_it: isSettled }: StillAsks) =>
+  `\n${step} still asks by itself, and approving this model ${isSettled ? "settles it" : "does not settle it"}. A model made from a changed copy of it can say so when it is added: --made-from ${step}`;
 
 const addModel: Command["run"] = async ({ args, values, scope }): Promise<Added> => {
   const { config, agentTask } = scope();
@@ -195,6 +218,8 @@ const addModel: Command["run"] = async ({ args, values, scope }): Promise<Added>
   const [asset, model] = args as [string, string];
   const still =
     values.still ?? wrongUsage("asset add-model needs --still RENDER.png: a render of the model, kept with it");
+  if (values["made-from"] && !values.picture)
+    wrongUsage("--made-from goes with --picture FILE: it names the picture of the asset that FILE comes from");
   const picture = values.picture ? resolve(values.picture) : pinnedPicture(config, asset);
   const { batch, keepFiles } = await addedModelBatch(store, {
     asset,
@@ -203,6 +228,7 @@ const addModel: Command["run"] = async ({ args, values, scope }): Promise<Added>
     model: resolve(model),
     still: resolve(still),
     picture,
+    madeFrom: values["made-from"],
     madeWith: values["made-with"],
     licence: values.licence,
   });
@@ -224,6 +250,7 @@ const addModel: Command["run"] = async ({ args, values, scope }): Promise<Added>
   if (problem) throw new Refusal(problem);
   return {
     ...added,
+    ...pictureThatStillAsks(store, asset, batch.round),
     state: "waiting for you",
     next: commandIn(scope(), `review approve ${asset} ${batch.round} ${ADDED_MODEL_STAGE}`),
   };
@@ -299,9 +326,9 @@ export const ASSET_COMMANDS: Record<string, Command> = {
   },
   "asset add-model": {
     usage: "asset add-model ASSET MODEL.glb",
-    help: "add a finished .glb made elsewhere as the 3D result of ASSET, to review like any other: --still RENDER.png is a render kept with the model, while the lists show the preview Thurcast draws, --picture FILE the picture it was made from, by default the current one of the asset, --kind KIND is needed for an asset that is not in the project yet, and --made-with TEXT and --licence TEXT record what made it and under which licence; the files are copied, and nothing is rented",
+    help: "add a finished .glb made elsewhere as the 3D result of ASSET, to review like any other: --still RENDER.png is a render kept with the model, while the lists show the preview Thurcast draws, --picture FILE the picture it was made from, by default the current one of the asset, --made-from ROUND/STAGE names the picture of the asset that FILE comes from, such as for a cutout, so that both are one decision, --kind KIND is needed for an asset that is not in the project yet, and --made-with TEXT and --licence TEXT record what made it and under which licence; the files are copied, and nothing is rented",
     run: addModel,
-    line: ({ asset, state, next, has_picture }: Added) =>
-      `${asset}: the model is added, ${state}${has_picture ? "" : ", with no picture linked"}\nnext: ${next}`,
+    line: ({ asset, state, next, has_picture, still_asks, approving_settles_it = false }: Added) =>
+      `${asset}: the model is added, ${state}${has_picture ? "" : ", with no picture linked"}${still_asks ? stillAsksText({ still_asks, approving_settles_it }) : ""}\nnext: ${next}`,
   },
 };
