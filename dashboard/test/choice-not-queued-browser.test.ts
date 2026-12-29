@@ -55,7 +55,7 @@ describe("a seed kept on the page whose batch cannot be queued", {
     writeFileSync(picture, markedPng(64, 64));
     const copies = { "seed-1.cutout.png": picture, "seed-2.cutout.png": picture };
     const cutout = stage("cutout", { gate: "owner", params: { files: [], copies } });
-    assert.equal(addBatch(world, batch(world, "cutouts", ["jug", "lamp"], [cutout])).code, 0);
+    assert.equal(addBatch(world, batch(world, "cutouts", ["jug", "lamp", "vase"], [cutout])).code, 0);
     assert.equal(cli(world, "run").code, 0);
     const folder = tempDir("seeds-dashboard");
     const template = join(folder, "batch-b.json");
@@ -93,6 +93,27 @@ describe("a seed kept on the page whose batch cannot be queued", {
     await browser.evaluate(`${toastButton("Choose it again")}.click()`);
     await browser.until(`!${toastButton("Choose it again")}`, "the offer to go");
     assert.deepEqual([recorded(asset), batchesOf(asset)], [1, 1]);
+    assert.match(await browser.evaluate<string>(TOASTS), new RegExp(`The batch of ${asset} has your choice now`));
+  });
+
+  test("still says what is recorded when choosing it again does not reach the dashboard", async () => {
+    const asset = "vase";
+    await keepSeedTwoWhileTheQueueIsLocked(asset);
+    await browser.evaluate(`{
+      const real = window.fetch;
+      window.failed = 0;
+      window.fetch = (url, options) => {
+        if (options?.method !== "POST") return real(url, options);
+        window.failed += 1;
+        return Promise.reject(new TypeError("offline"));
+      };
+      ${toastButton("Choose it again")}.click();
+    }`);
+    await browser.until(
+      `window.failed > 0 && ${toastButton("Choose it again")}?.disabled === false`,
+      "the offer to stay",
+    );
+    assert.match(await browser.evaluate<string>(TOASTS), new RegExp(`seed 2 of ${asset} is recorded`));
   });
 
   test("keeps the offer when choosing it again is refused, and never calls it unrecorded", async () => {
