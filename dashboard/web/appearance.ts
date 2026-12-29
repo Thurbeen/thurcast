@@ -17,7 +17,7 @@ export function chooseScheme(value: string) {
 export function appearanceBody(): string {
   const choices = CHOICES.map(
     ({ value, label, note }) =>
-      `<label><input type="radio" name="scheme" value="${value}"${value === chosenScheme() ? " checked" : ""}><b>${label}</b> <span class="dim">${note}</span></label>`,
+      `<label><input type="radio" name="scheme" id="scheme-${value}" value="${value}"${value === chosenScheme() ? " checked" : ""}><b>${label}</b> <span class="dim">${note}</span></label>`,
   ).join("");
   return `<section class="pf-page set-page" data-settings-page="appearance" aria-label="Appearance">
 <div class="set-head"><h2>Appearance</h2></div>

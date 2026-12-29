@@ -4476,7 +4476,10 @@ document.addEventListener("input", (event) => {
 
 document.addEventListener("change", (event) => {
   const target = event.target as HTMLElement;
-  if (target.matches(".scheme-choice input")) return chooseScheme((target as HTMLInputElement).value);
+  if (target.matches(".scheme-choice input")) {
+    chooseScheme((target as HTMLInputElement).value);
+    return render();
+  }
   const pair = target.matches("#compare-a, #compare-b") && pickedPair();
   if (pair) return navigate(hrefHere({ compare: pair }));
   if (target.id === "finding-kind" || target.id === "asset-kind")

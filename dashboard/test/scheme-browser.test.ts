@@ -97,9 +97,14 @@ describe("the page is light or dark as the person chose", {
     await systemIs("dark");
     await openChoice();
     await browser.evaluate("document.querySelector('.scheme-choice input:checked').focus()");
-    await browser.key("ArrowDown");
-    await browser.key("ArrowDown");
-    assert.equal(await browser.evaluate("document.activeElement.value"), "light");
+    for (const next of ["dark", "light"]) {
+      await browser.key("ArrowDown");
+      await browser.until(
+        `document.querySelector('.scheme-choice input[checked]').value === "${next}"`,
+        "the page to be drawn again",
+      );
+      assert.equal(await browser.evaluate("document.activeElement.value"), next, "the focus stays on the choice");
+    }
     await isDrawn("light", "after the arrow key");
     const heights = await browser.evaluate<number[]>(
       "[...document.querySelectorAll('.scheme-choice label')].map((label) => label.getBoundingClientRect().height)",

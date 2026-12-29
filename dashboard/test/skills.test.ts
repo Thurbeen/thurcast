@@ -28,6 +28,7 @@ const WITHOUT_A_COMMAND: Record<string, string> = {
   "rental.secret": MOVES_IN,
   "storage.init": "project create marks the store",
   "projects.rules": MOVES_IN,
+  "projects.appearance": "the choice belongs to the browser that shows the page, not to the store",
 };
 
 const skillFiles = (folder: string): string[] =>
