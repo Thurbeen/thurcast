@@ -13,7 +13,7 @@
     transparent
   );
   --g2: light-dark(var(--family-bg-secondary), var(--family-bg-hover));
-  --g3: var(--family-border);
+  --g3: light-dark(var(--family-bg-hover), var(--family-border));
   --hair: var(--family-border);
   --coral: var(--family-accent);
   --coral-ink: light-dark(#fff, #2a0a06);
@@ -23,7 +23,7 @@
   --surface: var(--g1);
   --surface-2: var(--g2);
   --line: var(--hair);
-  --line-2: var(--g3);
+  --line-2: var(--family-border);
   --field-line: light-dark(#877868, #7d7266);
   --text: var(--family-text-primary);
   --muted: var(--family-text-secondary);

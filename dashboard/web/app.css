@@ -374,7 +374,7 @@ span.chip {
 .chip.on,
 .chip[aria-pressed="true"] {
   color: var(--text);
-  border-color: var(--ember);
+  border-color: var(--ember-2);
   background: color-mix(in srgb, var(--text) 14%, transparent);
 }
 .chips {
@@ -573,8 +573,7 @@ a.card:hover {
   background: var(--faint);
 }
 .queue .running .s {
-  background: var(--ember);
-  box-shadow: 0 0 10px var(--ember);
+  background: var(--state-running-line);
 }
 .queue .running {
   color: var(--text);
@@ -1159,7 +1158,7 @@ input[type="color"] {
   background: var(--well-picture);
 }
 .tag-option.on {
-  border-color: var(--ember);
+  border-color: var(--ember-2);
   background: color-mix(in srgb, var(--text) 12%, transparent);
 }
 .history {
@@ -1568,7 +1567,6 @@ details.rules ul {
   border-color: var(--gold);
 }
 .badge.attn {
-  background: color-mix(in srgb, var(--blood) 20%, transparent);
   color: var(--blood);
   border-color: color-mix(in srgb, var(--blood) 50%, transparent);
 }
@@ -1578,7 +1576,6 @@ details.rules ul {
   border-color: color-mix(in srgb, var(--moss) 50%, transparent);
 }
 .badge.warn {
-  background: color-mix(in srgb, var(--text) 15%, transparent);
   color: var(--gold);
   border-color: color-mix(in srgb, var(--text) 40%, transparent);
 }
@@ -1737,8 +1734,8 @@ details.rules ul {
 .chip.new {
   padding: 1px 7px;
   font-size: 11px;
-  color: var(--ember);
-  border-color: var(--ember);
+  color: var(--gold);
+  border-color: var(--gold);
 }
 .swatch-role {
   margin-top: 12px;
@@ -1773,7 +1770,7 @@ details.rules ul {
   border-color: var(--moss);
 }
 .swatch.changed {
-  border-color: var(--ember);
+  border-color: var(--gold);
 }
 .swatch.removed {
   opacity: 0.45;
@@ -1798,7 +1795,7 @@ details.rules ul {
   align-content: start;
 }
 .card.accent.changed {
-  border-color: var(--ember);
+  border-color: var(--gold);
 }
 .accent-head {
   display: flex;
@@ -2361,7 +2358,7 @@ details.rules ul {
   font-weight: 600;
 }
 .stage-table .hot {
-  color: var(--ember);
+  color: var(--gold);
   font-weight: 600;
 }
 .runs,
@@ -2532,7 +2529,7 @@ details.rules ul {
   border-left-color: var(--state-running-line);
 }
 .step.s-stopped {
-  border-left-color: var(--ember);
+  border-left-color: var(--muted);
 }
 .step.s-done {
   border-left-color: var(--state-done-line);
@@ -2853,8 +2850,8 @@ section[id] {
   color: var(--moss);
 }
 .wizard-state.is-missing {
-  background: color-mix(in srgb, var(--blood) 18%, transparent);
   color: var(--blood);
+  box-shadow: inset 0 0 0 1px var(--blood);
 }
 .wizard-cards {
   list-style: none;
@@ -3177,7 +3174,11 @@ div.stage-col {
   background: currentColor;
 }
 .switcher-counts.is-waiting {
-  color: var(--state-waiting-for-you-fill);
+  color: var(--text);
+}
+.switcher-counts.is-waiting::before {
+  background: var(--state-waiting-for-you-fill);
+  box-shadow: 0 0 0 1px var(--state-waiting-for-you-line);
 }
 .side-nav {
   display: flex;
