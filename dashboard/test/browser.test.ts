@@ -1100,15 +1100,15 @@ describe("thurcast dashboard in a browser", {
     }
   });
 
-  test("the display face is Bricolage Grotesque", async () => {
+  test("the title is in Press Start 2P", async () => {
     await at(desktop, "/pipeline");
     assert.match(
       await browser.evaluate<string>("getComputedStyle(document.querySelector('#main h1')).fontFamily"),
-      /^"?Bricolage Grotesque/,
+      /^"?Press Start 2P/,
     );
     assert.deepEqual(
       await browser.evaluate<string[]>(
-        "[...new Set([...document.querySelectorAll('#app *')].map((e) => getComputedStyle(e).fontFamily).filter((f) => !/Bricolage Grotesque|Inter|JetBrains Mono|inherit/.test(f)))]",
+        "[...new Set([...document.querySelectorAll('#app *')].map((e) => getComputedStyle(e).fontFamily).filter((f) => !/Press Start 2P|Inter|JetBrains Mono|inherit/.test(f)))]",
       ),
       [],
       "every element uses one of the bundled faces",

@@ -13,7 +13,7 @@ import { holdingBack } from "./holding-back.ts";
 const chromium = findChromium();
 const CARD = "document.querySelector('.idea-card')";
 const SUMMARY = "/api/summary";
-const MONO_FONTS = ["/jetbrains-mono.woff2", "/jetbrains-mono-bold.woff2"];
+const MONO_FONTS = ["/jetbrains-mono.woff2", "/jetbrains-mono-symbols.woff2"];
 const IDEAS_REQUESTS = ["/api/references", "/api/proposals", "/api/direction", "/api/board"];
 
 describe("Ideas draws its board without waiting for the summary", {
@@ -88,10 +88,10 @@ describe("Ideas draws its board without waiting for the summary", {
       `${JSON.stringify([...IDEAS_REQUESTS, "/api/capabilities"])}.every((path) => performance.getEntriesByType("resource").some(({ name }) => name.endsWith(path)))`,
       "every answer but the summary",
     );
-    const isLoaded = (font: string, weight = "") =>
-      `[...document.fonts].some((face) => face.family.includes("${font}") && face.weight.startsWith("${weight}") && face.status === "loaded")`;
+    const isLoaded = (font: string) =>
+      `[...document.fonts].some((face) => face.family.includes("${font}") && face.status === "loaded")`;
     await browser.until(
-      `document.body.offsetHeight > 0 && ${isLoaded("Inter")} && ${isLoaded("Bricolage Grotesque")}`,
+      `document.body.offsetHeight > 0 && ${isLoaded("Inter")} && ${isLoaded("Press Start 2P")}`,
       "the other fonts",
     );
     const places = `JSON.stringify([...document.querySelectorAll('.idea-card')].map((card) => card.getBoundingClientRect()))`;
@@ -104,7 +104,7 @@ describe("Ideas draws its board without waiting for the summary", {
     assert.equal(await browser.evaluate<string>(places), before, "the summary moves no card");
     assert.equal(await browser.evaluate(isLoaded("JetBrains Mono")), false);
     for (const font of MONO_FONTS) release(font);
-    await browser.until(`document.body.offsetHeight > 0 && ${isLoaded("JetBrains Mono", "400")}`, "the late font");
+    await browser.until(`document.body.offsetHeight > 0 && ${isLoaded("JetBrains Mono")}`, "the late font");
     assert.equal(await browser.evaluate<string>(places), before, "the late font moves no card");
     assert.equal(await browser.evaluate(`window.firstCard === ${CARD}`), true);
     await setTimeout(500);
