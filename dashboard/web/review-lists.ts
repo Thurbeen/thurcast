@@ -11,6 +11,7 @@ export type DecidedImage = {
   decision: "approved" | "redo" | "qa-passed";
   by: string | null;
   at: string;
+  after: string | null;
   note: string;
   waitsForARun?: true;
 } & Modelled;

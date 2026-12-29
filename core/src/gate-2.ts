@@ -6,6 +6,7 @@ import { addToQueue, batchProblems, readQueue, Refusal, writeEntry } from "./run
 import { isHeld, runnerLockName } from "./runner/lock.ts";
 import { recordReview } from "./runner/reviews.ts";
 import type { BeforeWriting } from "./seen.ts";
+import type { After } from "./decided-since.ts";
 import { GATE_2_STAGE, seedOf, TRY_INPUT } from "./seeds.ts";
 import { texturedTry } from "./textured-try.ts";
 import type { Batch, QueueEntry } from "./runner/schema.ts";
@@ -23,6 +24,7 @@ export type Gate2Approval = {
   batchB: BatchBTemplate;
   agentTask?: string;
   beforeWriting?: BeforeWriting | undefined;
+  after?: After | undefined;
 };
 
 function kindOf(store: string, asset: string): string {
@@ -36,7 +38,7 @@ function kindOf(store: string, asset: string): string {
 
 export function approveGate2(
   store: string,
-  { asset, round, seed, by, comment, words, batchB, agentTask, beforeWriting }: Gate2Approval,
+  { asset, round, seed, by, comment, words, batchB, agentTask, beforeWriting, after }: Gate2Approval,
 ): { review: Review; queued: QueueEntry } & StartForecast {
   const textured = texturedTry(loadManifest(store, asset));
   if (textured)
@@ -99,7 +101,7 @@ export function approveGate2(
       ...(words ? { words } : {}),
     },
     new Date(),
-    { choosesOne: true, beforeWriting },
+    { choosesOne: true, beforeWriting, after },
   );
   if (!earlier) return { review, queued: addToQueue(store, batch, "batch B"), ...forecast };
   const queued: QueueEntry = {

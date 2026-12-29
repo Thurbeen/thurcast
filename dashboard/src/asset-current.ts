@@ -8,6 +8,7 @@ import {
   sessionNamed,
 } from "../../core/src/current-version.ts";
 import { decidedBy, OWNER } from "../../core/src/decided-by.ts";
+import { type After, dayAndTime, DecidedSince, isSameTime } from "../../core/src/decided-since.ts";
 import { loadManifest } from "../../core/src/runner/plan.ts";
 import { Refusal } from "../../core/src/runner/queue.ts";
 import { versionLine, type VersionState } from "../../core/src/version-line.ts";
@@ -20,10 +21,11 @@ import { personsDecisionIn } from "./chat-decisions.ts";
 import { recordWords, wordsLost, type WordsNotRecorded } from "./stated.ts";
 import type { Said } from "../../core/src/said.ts";
 import { byAPerson } from "./regenerate.ts";
-import { Refused } from "./review.ts";
+import type { KeptVersion } from "../../core/src/schema/current.ts";
+import { afterIn, Refused } from "./review.ts";
 import { commandIn, storeOf } from "./scope.ts";
 
-type Asked = { asset: string; version: number | "newest"; session?: string; said?: Said };
+type Asked = { asset: string; version: number | "newest"; session?: string; said?: Said; after?: After | undefined };
 
 export type CurrentChange = {
   asset: string;
@@ -52,13 +54,27 @@ export function refuseWithoutAResult(asset: string, version: number, isMade: boo
   );
 }
 
-function change(scope: Scope, { asset, version: wanted, session, said }: Asked): CurrentChange {
+function refuseUnlessItIsStillKept(asset: string, after: After | undefined, kept: KeptVersion | undefined) {
+  if (after === undefined || isSameTime(after, kept?.kept_at ?? null)) return;
+  if (!kept) throw new DecidedSince(`${asset} was set to follow its newest version`, null);
+  const { version, kept_at: at } = kept;
+  const by = keptBy(kept);
+  throw new DecidedSince(`Version ${version} of ${asset} was made current by ${by} on ${dayAndTime(at)},`, {
+    decision: `kept Version ${version}`,
+    by,
+    at,
+    comment: "",
+  });
+}
+
+function change(scope: Scope, { asset, version: wanted, session, said, after: shown }: Asked): CurrentChange {
   const store = storeOf(scope);
   const { versions, current: was } = assetLine(scope, asset);
   const kept = keptVersion(store, asset);
   const by = said?.by ?? decidedBy(sessionNamed(session));
   const withResult = versions.filter(({ results }) => results.length > 0).map(({ version }) => version);
   const isTheSame = wanted === "newest" ? kept === undefined : kept?.version === wanted;
+  if (!isTheSame) refuseUnlessItIsStillKept(asset, shown, kept);
   if (wanted === "newest") {
     if (!isTheSame) followNewest(store, asset, { was, by });
   } else {
@@ -99,6 +115,7 @@ async function changeCurrent(scope: Scope, asked: Asked): Promise<CurrentChange>
   try {
     return await changingCurrent(storeOf(scope), () => change(scope, asked));
   } catch (error) {
+    if (error instanceof DecidedSince) throw new Refused(409, error.message, error.details);
     if (error instanceof Refusal || error instanceof ContractError) throw new Refused(409, error.message);
     throw error;
   }
@@ -111,9 +128,9 @@ function wantedIn(version: unknown, newest: boolean): Asked["version"] {
 }
 
 export const currentOnThePage = byAPerson("asset-current", async (scope, _who, body) => {
-  const { asset, version, newest } = (body ?? {}) as Input;
+  const { asset, version, newest, after } = (body ?? {}) as Input;
   if (typeof asset !== "string" || !asset) return wrongUsage("asset must be the name of an asset");
-  return changeCurrent(scope, { asset, version: wantedIn(version, newest === true) });
+  return changeCurrent(scope, { asset, version: wantedIn(version, newest === true), after: afterIn(after) });
 });
 
 export function currentBeside({ config }: Scope, asset: string): { current_version: number | null } {

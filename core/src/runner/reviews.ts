@@ -12,6 +12,7 @@ import { assertRunnerStore, Refusal } from "./queue.ts";
 import { imagesToKeep, keepApprovedImages } from "../bulk.ts";
 import { isAnAgentsChoice } from "../decided-by.ts";
 import type { BeforeWriting } from "../seen.ts";
+import { type After, lastDecisionsIn, refuseUnlessItFollows } from "../decided-since.ts";
 
 export type ReviewRequest = Pick<
   NotedReview,
@@ -41,6 +42,7 @@ export const recordReview = (...given: Parameters<typeof judgedReview>): NotedRe
     const same = canRunAgain ? undefined : theSameDecision(store, judged);
     const recorded = same && (how?.choosesOne || !isAnythingOpenSince(store, same)) ? same : undefined;
     if (recorded) return { entry: recorded, ...queueRoundsAfter(store, recorded, at) };
+    refuseUnlessItFollows(judged.asset, how?.after, lastDecisionsIn(store)(judged));
     const { lost, ...kept } = keepReviews(store, [judged]);
     if (lost.length) throw new Refusal(`the decision on ${judged.asset} was ${overwrittenIn("the reviews")}`);
     return { entry: judged, ...kept };
@@ -94,6 +96,7 @@ type HowToRecord = {
   choosesOne?: boolean;
   chosenFile?: string;
   beforeWriting?: BeforeWriting | undefined;
+  after?: After | undefined;
   filesAreChecked?: boolean;
 };
 

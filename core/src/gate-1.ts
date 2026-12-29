@@ -1,4 +1,5 @@
 import type { BeforeWriting } from "./seen.ts";
+import { type After, lastDecisionsIn, refuseUnlessItFollows } from "./decided-since.ts";
 import { estimate, forecastBatch, type RunEstimate, readHistory, type StartForecast } from "./estimate.ts";
 import { designFile, PREVIEW_STAGE, picksOf, stagesFedBy, WAITS_FOR_A_RENTAL } from "./designs.ts";
 import { parseBatch } from "./documents.ts";
@@ -27,6 +28,7 @@ export type DesignPick = {
   agentTask?: string;
   restore?: boolean;
   beforeWriting?: BeforeWriting | undefined;
+  after?: After | undefined;
 };
 
 export type Picked =
@@ -38,6 +40,14 @@ function refuseAnUnknownRestore(store: string, { asset, round, design, restore }
   const earlier = picksOf(asset, readReviews(store), loadManifest(store, asset));
   if (!earlier.some((pick) => pick.round === round && pick.design === design))
     throw new Refusal(`design ${design} of round ${round} is not an earlier pick of ${asset}`);
+}
+
+const commentOf = (design: number) => `picked design ${design}`;
+
+function refuseAPickMadeSince(store: string, { asset, round, design, after }: DesignPick) {
+  const last = lastDecisionsIn(store)({ asset, round, stage: PREVIEW_STAGE });
+  const isTheSamePick = last?.decision === "approved" && last.round === round && last.comment === commentOf(design);
+  if (!isTheSamePick) refuseUnlessItFollows(asset, after, last);
 }
 
 function refuseAnUnconfirmedReplace(store: string, { asset, round, design, replace }: DesignPick) {
@@ -180,17 +190,18 @@ export function pickDesign(store: string, request: DesignPick): Picked {
   const { file, sha256 } = pickedDesign(store, request);
   const { kind, brief } = previewedAs(store, asset, round);
   refuseAnUnknownRestore(store, request);
+  refuseAPickMadeSince(store, request);
   refuseAnUnconfirmedReplace(store, request);
   const pick = {
     asset,
     round,
     stage: PREVIEW_STAGE,
     decision: "approved",
-    comment: `picked design ${design}`,
+    comment: commentOf(design),
     by,
     ...(words ? { words } : {}),
   } as const;
-  const how = { choosesOne: true, chosenFile: file, beforeWriting: request.beforeWriting };
+  const how = { choosesOne: true, chosenFile: file, beforeWriting: request.beforeWriting, after: request.after };
   if (!template || missingSetting(readSettings(store).rentals)) {
     const queuedBefore = queuedBatchAOf(store, asset);
     if (queuedBefore)
