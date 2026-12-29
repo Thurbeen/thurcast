@@ -25,6 +25,13 @@ const numberOfEachResult = (at: Side) =>
     ),
   );
 
+const stepsHeld = (at: Side) =>
+  answer<{ held: { version: number; step: string; round: string }[] }>(at, "asset", "steps", "lantern")
+    .held.map(({ version, step, round }) => `${version} ${step} ${round}`)
+    .sort();
+
+const currentOf = (at: Side) => answer<{ current: number }>(at, "asset", "versions", "lantern").current;
+
 const answersOf = (at: Side) => [
   answer(at, "asset", "versions", "lantern"),
   answer(at, "asset", "steps", "lantern"),
@@ -99,9 +106,11 @@ describe("store pin-versions fixes the numbers of old versions", () => {
   test("running an old step again moves no fixed number, and moves it once the numbers are loose", () => {
     const at = projectWithAnOldFailedStep();
     const before = numberOfEachResult(at);
+    const [steps, current] = [stepsHeld(at), currentOf(at)];
     answer(at, "store", "pin-versions");
     at.runTheOldStepAgain();
     assert.deepEqual(numberOfEachResult(at), { ...before, "lantern/shape/r1/model.glb": 1 });
+    assert.deepEqual([stepsHeld(at), currentOf(at)], [steps, current]);
     answer(at, "store", "pin-versions", "--undo");
     assert.equal(numberOfEachResult(at)["lantern/shape/r1/model.glb"], 2);
   });

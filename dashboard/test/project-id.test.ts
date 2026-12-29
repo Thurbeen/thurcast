@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { cpSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { describe, test } from "node:test";
+import { initStore } from "../../core/src/runner/queue.ts";
 import { tempDir } from "../../core/test/runner/support.ts";
 import { answer, emptyProject, lines, type Side } from "./command-support.ts";
 
@@ -26,6 +27,15 @@ describe("the project id", () => {
     answer(at, "store", "pin-versions");
     answer(at, "store", "pin-versions", "--undo");
     assert.equal(idIn(at), before);
+  });
+
+  test("init makes the one that an interrupted init left out", () => {
+    const at = emptyProject();
+    rmSync(pathIn(at, PROJECT_ID));
+    initStore(at.world.store);
+    const made = idIn(at);
+    initStore(at.world.store);
+    assert.equal(idIn(at), made);
   });
 
   test("an older project gets one once", () => {

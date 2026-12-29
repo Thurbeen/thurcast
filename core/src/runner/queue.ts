@@ -40,6 +40,7 @@ export function assertRunnerStore(store: string) {
 export function initStore(store: string): "created" | "already there" {
   if (existsSync(join(store, MARKER))) {
     assertRunnerStore(store);
+    makeProjectId(store);
     return "already there";
   }
   if (readdirSync(store).length > 0)

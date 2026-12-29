@@ -1,5 +1,5 @@
 import Type, { type Static } from "typebox";
-import { MapOf, Name, Version } from "./common.ts";
+import { MapOf, Version } from "./common.ts";
 
 const closed = { additionalProperties: false } as const;
 
@@ -16,9 +16,8 @@ export const FixedNumber = Type.Object(
 export const VersionNumbers = Type.Object(
   {
     schema: Version(1),
-    assets: Type.Record(Name, MapOf(MapOf(FixedNumber, { description: "steps by stage" })), {
-      ...closed,
-      description: "assets by name, each with its rounds by name",
+    assets: MapOf(MapOf(MapOf(FixedNumber, { description: "steps by stage" })), {
+      description: "assets by the id in their manifest, each with its rounds by name",
     }),
   },
   {

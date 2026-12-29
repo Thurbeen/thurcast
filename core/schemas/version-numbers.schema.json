@@ -10,34 +10,31 @@
     },
     "assets": {
       "type": "object",
-      "patternProperties": {
-        "^[A-Za-z0-9][A-Za-z0-9._+-]*$": {
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": {
           "type": "object",
           "additionalProperties": {
             "type": "object",
-            "additionalProperties": {
-              "type": "object",
-              "required": ["version"],
-              "properties": {
-                "version": {
-                  "type": "integer",
-                  "minimum": 1,
-                  "description": "the version of the asset the step belongs to"
-                },
-                "from": {
-                  "type": "integer",
-                  "minimum": 1,
-                  "description": "the version it started from; absent when the step has none"
-                }
+            "required": ["version"],
+            "properties": {
+              "version": {
+                "type": "integer",
+                "minimum": 1,
+                "description": "the version of the asset the step belongs to"
               },
-              "additionalProperties": false
+              "from": {
+                "type": "integer",
+                "minimum": 1,
+                "description": "the version it started from; absent when the step has none"
+              }
             },
-            "description": "steps by stage"
-          }
+            "additionalProperties": false
+          },
+          "description": "steps by stage"
         }
       },
-      "additionalProperties": false,
-      "description": "assets by name, each with its rounds by name"
+      "description": "assets by the id in their manifest, each with its rounds by name"
     }
   },
   "additionalProperties": false,

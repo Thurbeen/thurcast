@@ -126,6 +126,13 @@ describe("fixed numbers over generated stores", async () => {
   });
 });
 
+test("an asset whose folder is no runner name is counted by a dry run and fixed by the real one", async () => {
+  const world = makeWorld();
+  saveManifest(world.store, { ...generated(0), id: "old lamp" });
+  const counted = await pinVersions(world.store, true);
+  assert.deepEqual((await pinVersions(world.store, false)).fixed, counted.fixed);
+});
+
 describe("a step that joins a round written before versions", () => {
   const steps = [stage("picture"), stage("shape", { needs: ["picture"] })];
 
@@ -151,6 +158,26 @@ describe("a step that joins a round written before versions", () => {
     await pinVersions(world.store, false);
     assert.equal(runTheShape(world).code, 0);
     assert.deepEqual(numbersIn(world), { r1: { picture: { version: 1 }, shape: { version: 1 } } });
+  });
+
+  test("gets the version it started from too, when its round is a rerun", async () => {
+    const world = makeWorld();
+    const line = (params: Record<string, unknown>) => [
+      stage("picture"),
+      stage("shape", { needs: ["picture"], params }),
+      stage("bake", { needs: ["picture"], params }),
+    ];
+    addBatch(world, batch(world, "first", ["lantern"], line({})));
+    assert.equal(cli(world, "run").code, 0);
+    addBatch(world, batch(world, "second", ["lantern"], line({ seed: 2 }), { stop_after: "shape" }));
+    cli(world, "run", "--batch", "second");
+    const path = join(world.store, "lantern", "manifest.json");
+    writeFileSync(path, readFileSync(path, "utf8").replaceAll(/\n\s*"version": [12],(?=\n\s*"stages")/g, ""));
+    await pinVersions(world.store, false);
+    assert.deepEqual(numbersIn(world)["r1-2"], { shape: { version: 2, from: 1 } });
+    assert.equal(cli(world, "resume", "--batch", "second").code, 0);
+    assert.equal(cli(world, "run", "--batch", "second").code, 0);
+    assert.deepEqual(numbersIn(world)["r1-2"], { shape: { version: 2, from: 1 }, bake: { version: 2, from: 1 } });
   });
 
   test("gets none in a store whose numbers were never fixed", () => {

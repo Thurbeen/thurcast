@@ -138,7 +138,7 @@ The runner writes the version in each round it creates. `thurcast store pin-vers
 - Run again, it adds only the steps that have no fixed number, and never changes one.
 - Once the file exists, the runner adds the number of a step that joins an older round, before it writes the manifest. A number without a step is ignored.
 - It reads every version again with the fixed numbers before it writes. If one would read differently, it names the asset and writes nothing.
-- It is refused while a run works, and when a manifest is of version 1 or cannot be read. A damaged `version-numbers.json` is an error that names the file, for this command and for every reader. Numbers are never worked out in its place.
+- It is refused while a run works, and when a manifest is of version 1 or cannot be read. A damaged `version-numbers.json` is an error that names the file, for this command and for every reader. Numbers are never worked out in its place. Restore the file, or delete it and run the command again: that fixes the numbers as they read at that moment.
 
 ### The line of versions
 
