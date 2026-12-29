@@ -110,10 +110,11 @@ describe("a page that is not there", () => {
             features: [{ name: "prefers-color-scheme", value: scheme }],
           });
           await browser.open(`${withProject.base}/nowhere`, "document.querySelector('main a')");
-          const seen = await browser.evaluate<{ ground: string; wide: boolean; target: number }>(
-            "({ ground: getComputedStyle(document.body).backgroundColor, wide: document.documentElement.scrollWidth > innerWidth, target: document.querySelector('main a').getBoundingClientRect().height })",
+          const seen = await browser.evaluate<{ ground: string; wide: boolean; target: number; filled: boolean }>(
+            "({ ground: getComputedStyle(document.body).backgroundColor, wide: document.documentElement.scrollWidth > innerWidth, target: document.querySelector('main a').getBoundingClientRect().height, filled: document.body.getBoundingClientRect().height >= innerHeight })",
           );
           assert.deepEqual(rgbOf(seen.ground), themeColours(scheme)("--family-bg-primary"), scheme);
+          assert.ok(seen.filled, `${viewport.name}: the ground fills the window`);
           assert.equal(seen.wide, false, `${viewport.name}: it fits the width`);
           assert.ok(seen.target >= 44, `${viewport.name}: the link is ${seen.target} px high`);
         }

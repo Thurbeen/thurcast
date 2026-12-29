@@ -3398,6 +3398,10 @@ div.stage-col {
 .welcome-intro p {
   margin: 0;
 }
+.message {
+  box-sizing: border-box;
+  min-height: 100dvh;
+}
 .message .btn {
   margin-top: 24px;
   min-height: 44px;
