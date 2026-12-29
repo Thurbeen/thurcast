@@ -81,6 +81,7 @@ export class Browser {
           ? ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"]
           : ["--disable-gpu"]),
         "--hide-scrollbars",
+        "--disable-lcd-text",
         ...(options.plainHttpHost ? [`--host-resolver-rules=MAP ${options.plainHttpHost} 127.0.0.1`] : []),
         "about:blank",
       ],
