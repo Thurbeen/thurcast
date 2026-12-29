@@ -65,7 +65,18 @@ A `projects` list makes one dashboard for several stores. Each entry takes the k
 
 ## Fonts
 
-The page sets its titles in Bricolage Grotesque, its text in Inter and its numbers and paths in JetBrains Mono. The dashboard serves all three itself, so the browser and the desktop app draw the same type without a network. They are in `dashboard/web/fonts/`, each with its SIL Open Font License, and the build copies them to `dist/`: Inter 4.1 and Bricolage Grotesque 1.001 as variable fonts, and JetBrains Mono 2.304 in regular and bold. Bricolage Grotesque has no tagged release upstream, so its woff2 is converted from the file in the Google Fonts repository (`ofl/bricolagegrotesque`). To update one, take the woff2 and the licence from the font's latest release and keep the file names.
+The page sets its title in Press Start 2P, its headings, numbers and paths in JetBrains Mono, and its text in Inter, as the thurbox website does. No text is under 12 px, and only a page's title is in pixel letters. The dashboard serves all three itself, so the browser and the desktop app draw the same type without a network. A page in English loads about 107 kB of fonts, and `dashboard/test/fonts.test.ts` holds the limit.
+
+The files are in `dashboard/web/fonts/`, each font with its SIL Open Font License, and the build copies them to `dist/`:
+
+| File | Taken from |
+| --- | --- |
+| `press-start-2p.woff2` | `@fontsource/press-start-2p` 6.0.0, `latin` |
+| `inter.woff2`, `inter-ext.woff2` | `@fontsource-variable/inter` 6.0.1, `latin` and `latin-ext`, `wght` |
+| `jetbrains-mono.woff2`, `jetbrains-mono-ext.woff2` | `@fontsource-variable/jetbrains-mono` 6.0.1, `latin` and `latin-ext`, `wght` |
+| `inter-symbols.woff2`, `jetbrains-mono-symbols.woff2` | Inter 4.1 and JetBrains Mono 2.304, cut to the arrows and marks of the interface |
+
+The browser loads an `-ext` file only when a name on the page needs one of its letters. To draw a new symbol, cut the symbol files again with `pyftsubset <font> --unicodes=<list> --flavor=woff2` and add the symbol to the `unicode-range` in `web/app.css`: the test fails until both hold it.
 
 ## Look
 
