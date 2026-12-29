@@ -143,7 +143,6 @@ main:focus-visible {
   top: -80px;
   z-index: 100;
   padding: 12px 16px;
-  border-radius: 10px;
   background: var(--door);
   color: var(--door-ink);
   font-weight: 700;
@@ -226,7 +225,6 @@ main:focus-visible {
     padding: 4px;
     margin-bottom: 10px;
     border: 1px solid var(--line);
-    border-radius: 12px;
     background: var(--surface);
   }
   .seg a {
@@ -239,7 +237,6 @@ main:focus-visible {
     justify-content: center;
     gap: 5px;
     min-height: 44px;
-    border-radius: 9px;
     color: var(--muted);
     text-decoration: none;
     font-size: 13px;
@@ -283,7 +280,6 @@ main:focus-visible {
   flex: none;
   min-height: 44px;
   padding: 0 14px;
-  border-radius: 10px;
   color: var(--muted);
   font-weight: 600;
   text-decoration: none;
@@ -330,7 +326,6 @@ main:focus-visible {
   font: 600 12px / 20px var(--mono);
   font-variant-numeric: tabular-nums;
   padding: 0 6px;
-  border-radius: 999px;
   border: 1px solid var(--line-2);
   background: var(--surface);
   color: var(--muted);
@@ -358,7 +353,6 @@ main:focus-visible {
   gap: 12px;
   padding: 10px;
   border: 1px solid var(--line);
-  border-radius: 10px;
   background: var(--surface);
   font-size: 12px;
   color: var(--muted);
@@ -406,7 +400,6 @@ main:focus-visible {
   align-items: center;
   gap: 6px;
   padding: 4px 10px;
-  border-radius: 999px;
   border: 1px solid var(--line-2);
   color: var(--muted);
   font-size: 12px;
@@ -439,7 +432,6 @@ span.chip {
   overflow-x: auto;
   scrollbar-width: none;
   padding: 3px;
-  border-radius: 10px;
   background: var(--g1);
   box-shadow: inset 0 0 0 1px var(--edge);
 }
@@ -451,7 +443,6 @@ span.chip {
   min-height: 32px;
   padding: 0 12px;
   border: 0;
-  border-radius: 8px;
   background: none;
   color: var(--muted);
   font: 500 13px var(--sans);
@@ -472,7 +463,6 @@ span.chip {
 .card {
   background: var(--surface);
   border: 1px solid var(--line);
-  border-radius: var(--radius);
   padding: 14px 16px;
   min-width: 0;
 }
@@ -505,7 +495,6 @@ a.card:hover {
 }
 .bar {
   height: 8px;
-  border-radius: 99px;
   background: var(--bg);
   overflow: hidden;
   display: flex;
@@ -560,7 +549,6 @@ a.card:hover {
   left: 0;
   top: 8px;
   padding: 0 6px;
-  border-radius: 6px;
   background: color-mix(in srgb, var(--g0) 85%, transparent);
 }
 .axis {
@@ -581,7 +569,7 @@ a.card:hover {
 .ring {
   width: 68px;
   height: 68px;
-  border-radius: 50%;
+  border-radius: var(--round);
   display: grid;
   place-items: center;
   flex: none;
@@ -589,7 +577,7 @@ a.card:hover {
 .ring b {
   width: 54px;
   height: 54px;
-  border-radius: 50%;
+  border-radius: var(--round);
   background: var(--surface);
   display: grid;
   place-items: center;
@@ -618,7 +606,7 @@ a.card:hover {
 .queue .s {
   width: 8px;
   height: 8px;
-  border-radius: 50%;
+  border-radius: var(--round);
   background: var(--faint);
 }
 .queue .running .s {
@@ -694,7 +682,6 @@ a.card:hover {
 }
 .thumb {
   aspect-ratio: 1;
-  border-radius: 10px;
   overflow: hidden;
   background: var(--well-picture);
   border: 1px solid var(--well-line);
@@ -718,7 +705,6 @@ a.card:hover {
   font: 12px var(--mono);
   background: var(--well-label);
   padding: 1px 6px;
-  border-radius: 6px;
   color: var(--well-label-ink);
   white-space: nowrap;
   overflow: hidden;
@@ -728,7 +714,6 @@ a.card:hover {
 .sw {
   width: 34px;
   height: 34px;
-  border-radius: 9px;
   display: inline-grid;
   place-items: center;
   flex: none;
@@ -763,7 +748,6 @@ a.card:hover {
   gap: 10px;
   background: var(--surface-2);
   border: 1px solid var(--blood);
-  border-radius: 10px;
   padding: 10px 14px;
   margin: 0 0 var(--gap);
 }
@@ -881,7 +865,6 @@ a.card:hover {
   justify-content: center;
   align-items: center;
   gap: 8px;
-  border-radius: 10px;
   padding: 10px 14px;
   min-height: 44px;
   font-weight: 600;
@@ -930,14 +913,13 @@ a.btn:not(.approve, .reject) {
 kbd {
   font: 12px var(--mono);
   padding: 1px 6px;
-  border-radius: 5px;
   border: 1px solid var(--line-2);
   border-bottom-width: 2px;
   background: var(--bg-2);
   color: var(--text);
 }
 .btn kbd {
-  background: rgba(0, 0, 0, 0.25);
+  background: var(--shade);
   border-color: color-mix(in srgb, var(--text) 20%, transparent);
 }
 textarea,
@@ -949,7 +931,6 @@ select {
   background: var(--bg-2);
   color: var(--text);
   border: 1px solid var(--field-line);
-  border-radius: 10px;
   padding: 9px 10px;
   font: inherit;
 }
@@ -982,11 +963,9 @@ select:focus-visible {
 }
 .search input {
   padding-left: 34px;
-  border-radius: 999px;
 }
 select {
   width: auto;
-  border-radius: 999px;
   padding: 4px 10px;
   font-size: 12px;
 }
@@ -995,7 +974,6 @@ input[type="color"] {
   height: 30px;
   padding: 0;
   border: 1px solid var(--field-line);
-  border-radius: 6px;
   background: none;
   cursor: pointer;
   flex: none;
@@ -1021,7 +999,6 @@ input[type="color"] {
 }
 .stage {
   background: var(--well-picture);
-  border-radius: var(--radius);
   position: relative;
   width: 100%;
   aspect-ratio: 4 / 3;
@@ -1049,7 +1026,6 @@ input[type="color"] {
   transform: translateY(-50%);
   width: 44px;
   height: 44px;
-  border-radius: 50%;
   border: 1px solid var(--well-line);
   background: var(--well-label);
   color: var(--well-label-ink);
@@ -1075,7 +1051,6 @@ input[type="color"] {
   left: 10px;
   top: 10px;
   padding: 3px 10px;
-  border-radius: 999px;
   background: var(--well-label);
   font: 12px var(--mono);
   color: var(--well-label-ink);
@@ -1096,7 +1071,6 @@ input[type="color"] {
   background: none;
   border: 0;
   padding: 0;
-  border-radius: 10px;
 }
 .view .thumb {
   border-width: 2px;
@@ -1139,7 +1113,6 @@ input[type="color"] {
   gap: 8px;
   align-items: center;
   padding: 8px 10px;
-  border-radius: 8px;
   background: color-mix(in srgb, var(--moss) 10%, transparent);
   border: 1px solid color-mix(in srgb, var(--moss) 35%, transparent);
   color: var(--moss);
@@ -1180,7 +1153,6 @@ input[type="color"] {
   margin-top: 6px;
   padding: 6px;
   border: 1px solid var(--line-2);
-  border-radius: 10px;
   background: var(--surface-2);
   box-shadow: var(--shadow);
 }
@@ -1192,7 +1164,6 @@ input[type="color"] {
   align-items: center;
   gap: 6px;
   padding: 4px 10px 4px 4px;
-  border-radius: 8px;
   border: 1px solid var(--line-2);
   background: var(--surface);
   color: var(--text);
@@ -1203,7 +1174,6 @@ input[type="color"] {
   width: 30px;
   height: 30px;
   object-fit: contain;
-  border-radius: 6px;
   background: var(--well-picture);
 }
 .tag-option.on {
@@ -1234,7 +1204,6 @@ input[type="color"] {
   margin-top: 14px;
   padding: 10px 12px;
   border: 1px solid var(--line);
-  border-radius: 10px;
   background: var(--surface);
 }
 .gallery-head {
@@ -1313,7 +1282,6 @@ input[type="color"] {
   gap: 8px;
   align-items: center;
   padding: 8px 10px;
-  border-radius: 8px;
   background: color-mix(in srgb, var(--text) 10%, transparent);
   border: 1px solid color-mix(in srgb, var(--text) 40%, transparent);
   color: var(--ember-2);
@@ -1348,7 +1316,6 @@ input[type="color"] {
 .tile {
   background: var(--surface);
   border: 1px solid var(--line);
-  border-radius: var(--radius);
   padding: 12px;
   min-width: 0;
 }
@@ -1389,7 +1356,6 @@ input[type="color"] {
   gap: 12px;
   min-height: 56px;
   padding: 8px 12px;
-  border-radius: 12px;
   cursor: pointer;
   list-style: none;
 }
@@ -1421,7 +1387,6 @@ input[type="color"] {
   place-items: center;
   width: 40px;
   height: 40px;
-  border-radius: 9px;
   object-fit: cover;
   background: var(--well-picture);
   color: var(--faint);
@@ -1469,14 +1434,12 @@ input[type="color"] {
   gap: 18px;
   background: var(--surface);
   border: 1px solid var(--line);
-  border-radius: var(--radius);
   padding: 14px;
   margin-top: 12px;
 }
 .compare {
   position: relative;
   aspect-ratio: 1;
-  border-radius: 10px;
   overflow: hidden;
   background: var(--well-picture);
   border: 1px solid var(--well-line);
@@ -1510,7 +1473,6 @@ input[type="color"] {
   transform: translate(-50%, -50%);
   width: 26px;
   height: 26px;
-  border-radius: 50%;
   background: var(--well-label-ink);
   box-shadow: 0 0 0 1px var(--well-label);
 }
@@ -1521,7 +1483,6 @@ input[type="color"] {
   background: var(--well-label);
   color: var(--well-label-ink);
   padding: 1px 7px;
-  border-radius: 6px;
   pointer-events: none;
 }
 .compare .lbl.l {
@@ -1574,7 +1535,6 @@ details.rules {
   color: var(--muted);
   background: var(--bg-2);
   border: 1px solid var(--line);
-  border-radius: 8px;
   padding: 0 10px;
   margin-top: 10px;
 }
@@ -1603,7 +1563,6 @@ details.rules ul {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  border-radius: 999px;
   padding: 1px 8px;
   font-size: 12px;
   border: 1px solid var(--line-2);
@@ -1664,7 +1623,6 @@ details.rules ul {
   max-height: 100%;
   object-fit: contain;
   background: var(--well-picture);
-  border-radius: 8px;
   cursor: zoom-in;
 }
 .lightbox .frame.zoomed {
@@ -1685,7 +1643,6 @@ details.rules ul {
 }
 .provenance {
   border: 1px solid var(--line);
-  border-radius: var(--radius);
   padding: 8px 12px;
   margin-top: 10px;
   background: var(--surface);
@@ -1714,7 +1671,6 @@ details.rules ul {
   margin: 6px 0;
   padding: 8px;
   background: var(--surface-2);
-  border-radius: 6px;
 }
 .provenance dl {
   display: grid;
@@ -1751,7 +1707,6 @@ details.rules ul {
   gap: 10px;
   background: var(--surface-2);
   border: 1px solid var(--line-2);
-  border-radius: 10px;
   padding: 10px 14px;
   box-shadow: var(--shadow);
   min-width: 260px;
@@ -1801,7 +1756,6 @@ details.rules ul {
   gap: 10px;
   padding: 8px;
   border: 1px solid var(--line);
-  border-radius: 10px;
   background: var(--surface);
   min-width: 0;
 }
@@ -1828,7 +1782,6 @@ details.rules ul {
 .chip-colour {
   width: 38px;
   height: 38px;
-  border-radius: 8px;
   flex: none;
   border: 1px solid color-mix(in srgb, var(--text) 12%, transparent);
 }
@@ -1862,7 +1815,7 @@ details.rules ul {
 .glow {
   width: 34px;
   height: 34px;
-  border-radius: 50%;
+  border-radius: var(--round);
   background: var(--accent);
   box-shadow: 0 0 18px 4px color-mix(in srgb, var(--accent) 60%, transparent);
   flex: none;
@@ -1887,7 +1840,6 @@ details.rules ul {
   flex: 1;
   min-width: 140px;
   padding: 8px 10px;
-  border-radius: 8px;
   font-size: inherit;
 }
 .changes,
@@ -1907,7 +1859,6 @@ details.rules ul {
 .proposals > li {
   padding: 10px;
   border: 1px solid var(--line);
-  border-radius: 10px;
 }
 .proposals ul {
   margin: 6px 0 0;
@@ -1917,7 +1868,7 @@ details.rules ul {
   display: inline-block;
   width: 11px;
   height: 11px;
-  border-radius: 50%;
+  border-radius: var(--round);
   margin: 0 4px -1px 2px;
   border: 1px solid color-mix(in srgb, var(--text) 20%, transparent);
 }
@@ -1957,7 +1908,6 @@ details.rules ul {
 }
 .cores i {
   height: 22px;
-  border-radius: 3px;
   background: linear-gradient(to top, var(--arcane) var(--load), var(--surface-2) var(--load));
 }
 
@@ -2218,7 +2168,6 @@ details.rules ul {
   }
   .lightbox .frame img {
     max-width: 100%;
-    border-radius: 0;
   }
 }
 .stage-row.is-gate .state-chip.s-waiting-for-you,
@@ -2296,7 +2245,6 @@ details.rules ul {
   gap: 8px;
   margin: 8px 0;
   padding: 8px 10px;
-  border-radius: 10px;
   border: 1px solid color-mix(in srgb, var(--blood) 50%, transparent);
   background: color-mix(in srgb, var(--blood) 14%, transparent);
   color: var(--blood);
@@ -2420,7 +2368,6 @@ details.rules ul {
   list-style: none;
 }
 .run-asset {
-  border-radius: var(--radius);
   min-width: 0;
 }
 .run-asset:has(> .runs) {
@@ -2434,7 +2381,6 @@ details.rules ul {
   min-height: 56px;
   padding: 6px 14px 6px 6px;
   border: 0;
-  border-radius: var(--radius);
   background: none;
   color: inherit;
   font: inherit;
@@ -2482,7 +2428,6 @@ details.rules ul {
 }
 .run {
   border: 1px solid var(--line);
-  border-radius: var(--radius);
   background: var(--surface);
   min-width: 0;
 }
@@ -2495,7 +2440,6 @@ details.rules ul {
   min-height: 52px;
   padding: 8px 14px;
   border: 0;
-  border-radius: var(--radius);
   background: none;
   color: inherit;
   font: inherit;
@@ -2525,7 +2469,7 @@ details.rules ul {
   height: 10px;
 }
 .dot.kind-gate {
-  border-radius: 3px;
+  border-radius: 0;
 }
 .dot.s-queued {
   background: none;
@@ -2565,7 +2509,6 @@ details.rules ul {
   padding: 10px 12px;
   border: 1px solid var(--line);
   border-left: 3px solid var(--line-2);
-  border-radius: 10px;
   background: var(--bg-2);
 }
 .step.s-running {
@@ -2633,7 +2576,6 @@ details.rules ul {
   overflow: auto;
   margin: 6px 0 0;
   padding: 8px;
-  border-radius: 8px;
   background: var(--bg);
   font: 12px / 1.45 var(--mono);
   white-space: pre-wrap;
@@ -2666,7 +2608,6 @@ details.rules ul {
   min-height: 44px;
   padding: 0 12px;
   border: 1px solid var(--line);
-  border-radius: var(--radius);
   cursor: pointer;
 }
 .try-choice img {
@@ -2674,7 +2615,6 @@ details.rules ul {
   height: 44px;
   object-fit: contain;
   background: var(--well-picture);
-  border-radius: 4px;
 }
 .seed-choice:has(input:checked) {
   border-color: var(--ember);
@@ -2693,7 +2633,6 @@ details.rules ul {
   width: 100%;
   aspect-ratio: 3 / 4;
   object-fit: contain;
-  border-radius: var(--radius);
   background: var(--well-picture);
 }
 .rentals {
@@ -2758,13 +2697,12 @@ section[id] {
   max-width: min(960px, calc(100vw - 24px));
   width: 100%;
   border: 1px solid var(--line);
-  border-radius: 10px;
   background: var(--g1);
   color: inherit;
   padding: 18px;
 }
 .fleet-dialog::backdrop {
-  background: rgb(0 0 0 / 0.6);
+  background: var(--backdrop);
 }
 .fleet-dialog label {
   display: grid;
@@ -2829,7 +2767,6 @@ section[id] {
   gap: 8px;
   min-height: 44px;
   padding: 8px 12px;
-  border-radius: 10px;
   border: 1px solid var(--line-2);
   background: var(--surface);
   color: var(--text);
@@ -2846,14 +2783,12 @@ section[id] {
   place-items: center;
   width: 22px;
   height: 22px;
-  border-radius: 50%;
   background: var(--line-2);
   font-size: 12px;
 }
 .wizard-panel {
   background: var(--surface);
   border: 1px solid var(--line);
-  border-radius: var(--radius);
   padding: 18px;
   display: grid;
   gap: 12px;
@@ -2875,7 +2810,6 @@ section[id] {
   overflow-x: auto;
   white-space: nowrap;
   padding: 10px 12px;
-  border-radius: 10px;
   background: var(--bg-2);
   border: 1px solid var(--line);
   font-family: var(--mono);
@@ -2884,7 +2818,6 @@ section[id] {
 .wizard-state {
   display: inline-block;
   padding: 2px 8px;
-  border-radius: 999px;
   font-size: 12px;
   font-weight: 600;
 }
@@ -2905,7 +2838,6 @@ section[id] {
 }
 .wizard-card {
   border: 1px solid var(--line);
-  border-radius: 10px;
   padding: 12px;
   display: grid;
   gap: 8px;
@@ -2925,7 +2857,6 @@ section[id] {
 .wizard-field select {
   min-height: 44px;
   padding: 8px 12px;
-  border-radius: 10px;
   border: 1px solid var(--field-line);
   background: var(--bg-2);
   color: var(--text);
@@ -2970,7 +2901,6 @@ section[id] {
   gap: 6px;
   min-height: 176px;
   padding: 14px;
-  border-radius: 14px;
   border: 2px solid var(--line);
   background: var(--surface-2);
   color: var(--text);
@@ -3026,7 +2956,6 @@ div.stage-col {
   flex-direction: column;
   gap: 10px;
   padding: 18px 20px;
-  border-radius: 18px;
   background: var(--surface);
 }
 .stage-panel-head {
@@ -3072,7 +3001,6 @@ div.stage-col {
   align-items: center;
   min-height: 36px;
   padding: 0 12px;
-  border-radius: 10px;
   background: var(--surface-2);
 }
 
@@ -3098,7 +3026,6 @@ div.stage-col {
   flex: none;
   width: 44px;
   height: 44px;
-  border-radius: 13px;
   background: var(--family-bg-code);
   box-shadow: inset 0 0 0 2px var(--coral);
   color: var(--text);
@@ -3119,7 +3046,6 @@ div.stage-col {
   min-height: 44px;
   padding: 0 12px 0 10px;
   border: 0;
-  border-radius: 10px;
   background: var(--g2);
   cursor: pointer;
   list-style: none;
@@ -3140,7 +3066,6 @@ div.stage-col {
 .project-chip {
   width: 12px;
   height: 12px;
-  border-radius: 4px;
   background: hsl(var(--chip-hue) 70% 62%);
 }
 .switcher-list {
@@ -3151,9 +3076,8 @@ div.stage-col {
   margin: 0;
   padding: 8px;
   list-style: none;
-  border-radius: 18px;
   background: var(--g2);
-  box-shadow: 0 30px 70px rgba(0, 0, 0, 0.8);
+  box-shadow: var(--shadow);
 }
 .switcher-list a {
   display: grid;
@@ -3162,7 +3086,6 @@ div.stage-col {
   align-items: center;
   min-height: 44px;
   padding: 10px;
-  border-radius: 13px;
   color: inherit;
   text-decoration: none;
 }
@@ -3191,7 +3114,6 @@ div.stage-col {
   width: 30px;
   height: 30px;
   margin-left: -8px;
-  border-radius: 7px;
   object-fit: contain;
   background: var(--well-picture);
   box-shadow: 0 0 0 1px var(--well-line);
@@ -3213,7 +3135,7 @@ div.stage-col {
   content: "";
   width: 6px;
   height: 6px;
-  border-radius: 50%;
+  border-radius: var(--round);
   background: currentColor;
 }
 .switcher-counts.is-waiting {
@@ -3238,7 +3160,6 @@ div.stage-col {
   width: 68px;
   min-height: 44px;
   padding: 9px 0 7px;
-  border-radius: 12px;
   color: var(--muted);
   font: 500 12px var(--sans);
   text-decoration: none;
@@ -3283,7 +3204,6 @@ div.stage-col {
   top: 14px;
   bottom: 14px;
   width: 3px;
-  border-radius: 3px;
   background: var(--coral);
 }
 .side-foot {
@@ -3297,7 +3217,6 @@ div.stage-col {
   width: 68px;
   min-height: 44px;
   padding: 8px 4px;
-  border-radius: 10px;
   color: var(--faint);
   font: 500 12px var(--sans);
   text-decoration: none;
@@ -3316,7 +3235,7 @@ div.stage-col {
 .machine-pulse i {
   width: 8px;
   height: 8px;
-  border-radius: 50%;
+  border-radius: var(--round);
   background: var(--state-done-ink);
   box-shadow: 0 0 0 4px color-mix(in srgb, var(--state-done-ink) 18%, transparent);
 }
@@ -3392,13 +3311,11 @@ div.stage-col {
     max-height: calc(100dvh - 138px - var(--safe-top) - var(--safe-bottom));
     overflow-y: auto;
     padding-bottom: 20px;
-    border-radius: 26px 26px 0 0;
   }
   .appbar > .project-mark {
     display: grid;
     width: 34px;
     height: 34px;
-    border-radius: 10px;
     font-size: 13px;
   }
   .side {
@@ -3540,7 +3457,6 @@ div.stage-col {
   min-height: 40px;
   padding: 0 12px;
   box-sizing: border-box;
-  border-radius: 10px;
   color: var(--muted);
   font-weight: 600;
   text-decoration: none;
@@ -3563,7 +3479,6 @@ div.stage-col {
   max-width: 100%;
   margin: 0 0 16px;
   padding: 4px;
-  border-radius: 12px;
   background: var(--g1);
 }
 .settings-tabs a {
@@ -3618,7 +3533,6 @@ div.stage-col {
   flex-direction: column;
   gap: 18px;
   padding: 24px;
-  border-radius: 18px;
   border: 1px solid var(--line-2);
   background: var(--surface);
   font-family: var(--body);
@@ -3634,7 +3548,6 @@ div.stage-col {
   display: grid;
   gap: 2px;
   padding: 14px 16px;
-  border-radius: 14px;
   background: var(--surface-2);
 }
 .pf-fact > span,
@@ -3677,7 +3590,6 @@ div.stage-col {
 }
 .pf-doors {
   margin-top: 8px;
-  border-radius: 14px;
   overflow: hidden;
 }
 .pf-doors-bar {
@@ -3694,7 +3606,6 @@ div.stage-col {
   gap: 6px;
   min-height: 44px;
   padding: 0 16px;
-  border-radius: 999px;
   border: 1px solid var(--field-line);
   background: transparent;
   color: var(--text);
@@ -3760,7 +3671,6 @@ div.stage-col {
   gap: 8px;
   min-height: 48px;
   padding: 0 18px;
-  border-radius: 999px;
   background: var(--state-waiting-for-you-fill);
   color: var(--state-waiting-for-you-ink);
   font-weight: 700;
@@ -3778,7 +3688,6 @@ div.stage-col {
   height: 36px;
   padding: 0 14px;
   border: 0;
-  border-radius: 10px;
   background: none;
   color: var(--muted);
   font: 600 14px var(--sans);
@@ -3791,7 +3700,6 @@ div.stage-col {
 }
 .rv-gates em {
   padding: 0 6px;
-  border-radius: 9px;
   background: var(--state-waiting-for-you-fill);
   color: var(--state-waiting-for-you-ink);
   font: 700 12px / 18px var(--sans);
@@ -3836,7 +3744,6 @@ div.stage-col {
   position: relative;
   overflow: hidden;
   border: 0;
-  border-radius: 14px;
   background: var(--well-picture);
   color: var(--well-ink);
 }
@@ -3883,7 +3790,6 @@ div.stage-col {
   left: 8px;
   bottom: 8px;
   padding: 5px 7px;
-  border-radius: 6px;
   background: var(--well-label);
   color: var(--well-label-ink);
   font-size: 12px;
@@ -3915,7 +3821,6 @@ div.stage-col {
   gap: 8px;
   padding: 4px 12px 4px 4px;
   border: 0;
-  border-radius: 12px;
   background: var(--g2);
   color: var(--muted);
   font: 600 12px var(--sans);
@@ -3927,7 +3832,6 @@ div.stage-col {
 .rv-source img {
   width: 100%;
   aspect-ratio: 1;
-  border-radius: 9px;
   background: var(--well-picture);
   object-fit: contain;
   pointer-events: none;
@@ -3961,7 +3865,6 @@ div.stage-col {
   flex: none;
   width: 56px;
   height: 56px;
-  border-radius: 9px;
   background: var(--well-picture);
   object-fit: contain;
 }
@@ -4002,7 +3905,6 @@ div.stage-col {
 .rv-stamp span {
   padding: 14px 26px;
   border: 5px solid var(--well-label-ink);
-  border-radius: 18px;
   background: var(--well-label);
   color: var(--well-label-ink);
   font: 800 52px / 1 var(--display);
@@ -4032,7 +3934,6 @@ div.stage-col {
   flex: none;
   width: 64px;
   height: 64px;
-  border-radius: 11px;
   cursor: pointer;
   transition: transform 0.2s;
 }
@@ -4070,7 +3971,6 @@ div.stage-col {
   min-width: 0;
   padding: 0;
   border: 0;
-  border-radius: 14px;
   background: var(--g1);
   color: var(--muted);
   font: 500 12px var(--sans);
@@ -4085,7 +3985,6 @@ div.stage-col {
   position: relative;
   display: block;
   aspect-ratio: 1;
-  border-radius: 14px 14px 0 0;
   background: var(--well-picture);
 }
 .rv-tile img {
@@ -4099,7 +3998,6 @@ div.stage-col {
   top: 8px;
   right: 8px;
   padding: 2px 6px;
-  border-radius: 6px;
   background: var(--well-label);
   color: var(--well-label-ink);
   font: 600 12px var(--sans);
@@ -4122,7 +4020,6 @@ div.stage-col {
   width: calc(var(--in-game) + 8px);
   height: calc(var(--in-game) + 8px);
   padding: 4px;
-  border-radius: 10px 0 0;
   box-shadow: 0 0 0 1px var(--well-line);
   background: var(--well-picture);
 }
@@ -4154,7 +4051,6 @@ div.stage-col {
   top: 8px;
   left: 8px;
   width: 24px;
-  border-radius: 50%;
   background: var(--well-label);
   color: var(--well-label-ink);
   font: 700 15px / 24px var(--sans);
@@ -4171,7 +4067,6 @@ div.stage-col {
   gap: 10px;
   margin-top: 14px;
   padding: 10px 14px;
-  border-radius: 16px;
   background: var(--g2);
   box-shadow: var(--shadow);
 }
@@ -4190,7 +4085,6 @@ body:has(.rv-bar) .toasts {
   display: grid;
   gap: 14px;
   padding: 24px;
-  border-radius: 16px;
 }
 .inbox-gate {
   margin: 0;
@@ -4208,7 +4102,6 @@ body:has(.rv-bar) .toasts {
   align-items: center;
   gap: 12px;
   padding: 14px 16px;
-  border-radius: 12px;
   background: var(--surface-2);
   color: var(--text);
 }
@@ -4227,13 +4120,11 @@ body:has(.rv-bar) .toasts {
 }
 .rv-decide .btn {
   min-height: 50px;
-  border-radius: 12px;
   font-size: 16px;
 }
 .rv-prog {
   width: 220px;
   height: 4px;
-  border-radius: 2px;
   background: var(--g3);
   overflow: hidden;
 }
@@ -4284,7 +4175,6 @@ body:has(.rv-bar) .toasts {
   place-items: center;
   width: 72px;
   aspect-ratio: 1;
-  border-radius: 10px;
   background: var(--well-picture);
   overflow: hidden;
 }
@@ -4327,10 +4217,6 @@ body:has(.rv-bar) .toasts {
   max-width: 720px;
   padding: 20px 22px;
   margin-bottom: var(--gap);
-}
-.btn.approve,
-.btn.reject {
-  border-radius: 999px;
 }
 @media (max-width: 900px) {
   .rv {
@@ -4393,7 +4279,7 @@ body:has(.rv-bar) .toasts {
     width: 8px;
     height: 8px;
     margin: auto;
-    border-radius: 50%;
+    border-radius: var(--round);
     background: var(--g3);
   }
   .rv-dots button[aria-pressed="true"]::before {
@@ -4463,7 +4349,6 @@ body:has(.rv-bar) .toasts {
 .stage-strip .cell {
   flex: 1;
   height: 8px;
-  border-radius: 999px;
   border: 1px solid var(--line-2);
   background: transparent;
 }
@@ -4500,7 +4385,6 @@ body:has(.rv-bar) .toasts {
   gap: 12px;
   padding: 16px;
   border: 1px solid var(--line);
-  border-radius: var(--radius);
   background: var(--surface);
 }
 .stage-files {
@@ -4536,7 +4420,6 @@ body:has(.rv-bar) .toasts {
   place-items: center;
   width: 72px;
   height: 72px;
-  border-radius: 50%;
   background: var(--g1);
   color: var(--muted);
 }
@@ -4558,7 +4441,6 @@ body:has(.rv-bar) .toasts {
 .btn.big {
   min-height: 50px;
   padding: 0 22px;
-  border-radius: 13px;
   font-size: 16px;
 }
 @media (max-width: 760px) and (min-height: 501px) {
@@ -4573,7 +4455,6 @@ body:has(.rv-bar) .toasts {
   gap: 4px;
   padding: 8px 10px 12px;
   border: 0;
-  border-radius: 14px;
   background: transparent;
 }
 .station .stage-col[aria-pressed="true"],
@@ -4606,7 +4487,7 @@ body:has(.rv-bar) .toasts {
   width: 6px;
   height: 6px;
   margin-right: 6px;
-  border-radius: 50%;
+  border-radius: var(--round);
   background: currentColor;
   vertical-align: middle;
 }
@@ -4676,12 +4557,12 @@ body:has(.rv-bar) .toasts {
   width: 8px;
   height: 8px;
   border: 2px solid var(--muted);
-  border-radius: 50%;
+  border-radius: var(--round);
   background: var(--g0);
 }
 .stage-row.station.is-gate .station-node::after {
+  border-radius: 0;
   border-color: var(--state-waiting-for-you-line);
-  border-radius: 2px;
   transform: rotate(45deg);
 }
 .station-pics .more {
@@ -4692,7 +4573,6 @@ body:has(.rv-bar) .toasts {
   flex: none;
   place-items: center;
   overflow: hidden;
-  border-radius: 12px;
   background: var(--well-picture);
 }
 .pic img {
@@ -4730,7 +4610,6 @@ body:has(.rv-bar) .toasts {
   grid-template-columns: minmax(140px, 36%) minmax(0, 1fr);
   gap: 20px;
   padding: 20px;
-  border-radius: 18px;
   background: var(--surface);
   box-shadow: inset 0 0 0 1px var(--edge);
 }
@@ -4741,7 +4620,6 @@ body:has(.rv-bar) .toasts {
   width: 100%;
   height: auto;
   aspect-ratio: 1;
-  border-radius: 16px;
 }
 .next-decision > .pic .pic-blank {
   font-size: 56px;
@@ -4784,7 +4662,6 @@ body:has(.rv-bar) .toasts {
 }
 .pipeline-side .panel {
   padding: 20px;
-  border-radius: 18px;
   background: var(--surface);
   display: flex;
   flex-direction: column;
@@ -4837,7 +4714,6 @@ body:has(.rv-bar) .toasts {
   gap: 2px;
   min-width: 220px;
   padding: 6px;
-  border-radius: 12px;
   background: var(--g3);
 }
 .row-menu:not([open]) .row-menu-list {
@@ -4993,7 +4869,6 @@ body:has(.rv-bar) .toasts {
 .gallery-tile .pic {
   width: 100%;
   aspect-ratio: 1;
-  border-radius: 14px;
 }
 .gallery-tile .pic {
   position: relative;
@@ -5085,7 +4960,7 @@ body:has(.rv-bar) .toasts {
   overflow-y: auto;
   padding: 18px 20px 40px;
   background: var(--g1);
-  box-shadow: -24px 0 48px rgb(0 0 0 / 35%);
+  box-shadow: var(--shadow);
 }
 .asset-hero {
   display: grid;
@@ -5097,7 +4972,6 @@ body:has(.rv-bar) .toasts {
   padding: 0;
   overflow: hidden;
   border: 0;
-  border-radius: 16px;
   background: var(--well-picture);
   cursor: zoom-in;
 }
@@ -5120,7 +4994,6 @@ body:has(.rv-bar) .toasts {
   position: relative;
   height: 300px;
   overflow: hidden;
-  border-radius: 16px;
   color-scheme: dark;
   background: var(--well-model);
   color: var(--text);
@@ -5142,7 +5015,6 @@ body:has(.rv-bar) .toasts {
   width: 36px;
   height: 36px;
   border: 0;
-  border-radius: 10px;
   background: var(--well-label);
   color: var(--well-label-ink);
   cursor: pointer;
@@ -5230,7 +5102,6 @@ body:has(.rv-bar) .toasts {
   width: 36px;
   height: 36px;
   border: 0;
-  border-radius: 10px;
   background: var(--g2);
   color: var(--text);
   cursor: pointer;
@@ -5402,7 +5273,6 @@ body:has(.rv-bar) .toasts {
   gap: 2px;
   height: 100%;
   padding: 8px 9px 10px;
-  border-radius: 14px;
   color: inherit;
   text-decoration: none;
 }
@@ -5443,7 +5313,6 @@ body:has(.rv-bar) .toasts {
   width: 64px;
   height: 64px;
   overflow: hidden;
-  border-radius: 12px;
   background: var(--well-picture);
 }
 .version-preview img {
@@ -5493,7 +5362,7 @@ body:has(.rv-bar) .toasts {
   height: 8px;
   box-sizing: content-box;
   border: 2px solid var(--muted);
-  border-radius: 50%;
+  border-radius: var(--round);
   background: var(--g0);
 }
 .version-entry.is-current .version-node::after {
@@ -5717,7 +5586,6 @@ body:has(.rv-bar) .toasts {
   padding: 16px 0;
   border: 0;
   border-top: 1px solid var(--line);
-  border-radius: 0;
   background: none;
 }
 @media (max-width: 760px) and (min-height: 501px) {
@@ -6050,7 +5918,7 @@ html:has(.asset-view) {
   width: 8px;
   height: 8px;
   border: 2px solid var(--muted);
-  border-radius: 50%;
+  border-radius: var(--round);
   background: var(--g0);
 }
 .line-step[aria-current="step"] .line-node::after {
@@ -6276,7 +6144,6 @@ a.line-step:hover b {
   gap: 12px;
   min-width: 0;
   padding: 20px;
-  border-radius: 18px;
   background: var(--g1);
 }
 .set-label {
@@ -6319,7 +6186,6 @@ a.line-step:hover b {
   place-items: center;
   width: 38px;
   height: 38px;
-  border-radius: 10px;
   background: var(--g3);
   font-weight: 700;
 }
@@ -6330,7 +6196,6 @@ a.line-step:hover b {
   height: 24px;
   padding: 0;
   border: 0;
-  border-radius: 12px;
   background: var(--g3);
   cursor: pointer;
   transition: background 0.15s;
@@ -6342,7 +6207,6 @@ a.line-step:hover b {
   left: 4px;
   width: 16px;
   height: 16px;
-  border-radius: 50%;
   background: var(--muted);
   transition: transform 0.15s;
 }
@@ -6360,7 +6224,6 @@ a.line-step:hover b {
 .set-head .toggle {
   width: 62px;
   height: 34px;
-  border-radius: 17px;
 }
 .set-head .toggle::after {
   width: 24px;
@@ -6387,7 +6250,6 @@ a.line-step:hover b {
 .set-page .dash {
   min-height: 44px;
   border: 1px dashed var(--g3);
-  border-radius: 12px;
   background: none;
   color: var(--muted);
   font: inherit;
@@ -6413,13 +6275,11 @@ a.line-step:hover b {
 }
 .rental-spend .meter {
   height: 10px;
-  border-radius: 6px;
   background: var(--g3);
 }
 .rental-spend .meter > span {
   display: block;
   height: 100%;
-  border-radius: 6px;
   background: var(--moss);
 }
 .set-page .fold {
@@ -6446,7 +6306,6 @@ a.line-step:hover b {
 .set-page .pal > i {
   width: 28px;
   height: 28px;
-  border-radius: 8px;
   background: var(--swatch);
 }
 .set-page .pal-glow > i {
@@ -6497,7 +6356,6 @@ a.line-step:hover b {
 .project-list > .project-row {
   flex-wrap: wrap;
   padding: 12px;
-  border-radius: 14px;
 }
 .project-list > .project-row:hover,
 .project-list > .project-row:has(> details[open]) {
@@ -6517,7 +6375,6 @@ a.line-step:hover b {
 .project-row .shelf .pic {
   width: 44px;
   height: 44px;
-  border-radius: 10px;
 }
 .project-count {
   min-width: 80px;
@@ -6630,7 +6487,6 @@ a.line-step:hover b {
   justify-items: start;
   padding: 14px 16px;
   border: 1px solid var(--standing);
-  border-radius: 12px;
 }
 .batch-row p {
   margin: 0;
@@ -6780,7 +6636,6 @@ a.line-step:hover b {
   top: 6px;
   right: 6px;
   padding: 2px 6px;
-  border-radius: 5px;
   background: var(--well-label);
   color: var(--well-label-ink);
   font: 700 12px var(--mono);
@@ -6894,7 +6749,6 @@ a.line-step:hover b {
   text-decoration: none;
   cursor: pointer;
   border: 1px solid transparent;
-  border-radius: var(--radius);
   background: var(--g1);
 }
 .idea-open:hover {
@@ -6909,7 +6763,6 @@ a.line-step:hover b {
   display: block;
   aspect-ratio: 4 / 3;
   overflow: hidden;
-  border-radius: 8px;
   background: var(--well-picture);
 }
 
@@ -6929,7 +6782,6 @@ a.line-step:hover b {
   top: 6px;
   left: 6px;
   padding: 2px 6px;
-  border-radius: 5px;
   background: var(--well-label);
   color: var(--well-label-ink);
   font: 700 12px var(--mono);
@@ -6942,7 +6794,6 @@ a.line-step:hover b {
   place-items: center;
   width: 22px;
   height: 22px;
-  border-radius: 50%;
   background: var(--well-label);
   color: var(--well-label-ink);
   font-size: 12px;
@@ -7254,7 +7105,6 @@ a.line-step:hover b {
 .tab-mark {
   margin-left: 8px;
   padding: 1px 7px;
-  border-radius: 999px;
   background: var(--g2);
   font: 12px var(--mono);
 }
@@ -7272,7 +7122,7 @@ a.line-step:hover b {
   right: 12px;
   width: 9px;
   height: 9px;
-  border-radius: 50%;
+  border-radius: var(--round);
   background: var(--state-waiting-for-you-line);
 }
 .direction {
@@ -7290,7 +7140,6 @@ a.line-step:hover b {
 .direction-card,
 .direction-side {
   padding: 18px;
-  border-radius: 14px;
   background: var(--g1);
   overflow-wrap: anywhere;
 }
@@ -7326,7 +7175,6 @@ a.line-step:hover b {
 }
 .direction-notice {
   padding: 10px 14px;
-  border-radius: 10px;
   background: var(--g3);
 }
 .direction-two {
@@ -7359,7 +7207,6 @@ a.line-step:hover b {
 .direction-leads img {
   width: 100%;
   aspect-ratio: 4 / 3;
-  border-radius: 8px;
   background: var(--well-picture);
   object-fit: cover;
 }
@@ -7379,7 +7226,6 @@ a.line-step:hover b {
   width: 32px;
   height: 32px;
   border: 1px solid var(--field-line);
-  border-radius: 8px;
 }
 .direction-palette code {
   color: var(--muted);
@@ -7448,7 +7294,6 @@ a.line-step:hover b {
   margin: 0;
   padding: 6px;
   border: 1px solid transparent;
-  border-radius: 10px;
   background: var(--g2);
   font-size: 12px;
   overflow-wrap: anywhere;
@@ -7468,7 +7313,6 @@ a.line-step:hover b {
 .new-asset-ideas :is(img, .idea-words) {
   width: 100%;
   aspect-ratio: 4 / 3;
-  border-radius: 7px;
   box-sizing: border-box;
   object-fit: cover;
 }
@@ -7518,7 +7362,6 @@ a.line-step:hover b {
 .list-banner {
   margin: 0 0 12px;
   padding: 10px 14px;
-  border-radius: 12px;
   background: var(--g1);
   color: var(--muted);
 }
@@ -7597,7 +7440,6 @@ a.line-step:hover b {
   align-items: start;
   scroll-margin-top: calc(var(--bar-total) + 12px);
   padding: 10px 12px;
-  border-radius: 12px;
   background: var(--g1);
 }
 .list-row.is-asked-for {
@@ -7779,7 +7621,6 @@ a.line-step:hover b {
     bottom: calc(66px + var(--safe-bottom));
     left: calc(8px + var(--safe-left));
     padding: 8px 10px;
-    border-radius: 16px;
     background: var(--g2);
     box-shadow: var(--shadow);
   }
@@ -7941,7 +7782,6 @@ a.line-step:hover b {
   gap: 4px 10px;
   margin-top: 14px;
   padding: 6px 14px;
-  border-radius: 12px;
   background: var(--g2);
 }
 .ticked-bar b {
@@ -8032,7 +7872,6 @@ a.line-step:hover b {
     max-height: 92dvh;
     margin: auto 0 0;
     border-width: 1px 0 0;
-    border-radius: 16px 16px 0 0;
   }
 }
 .asset-bar .regenerate-open.approve .wide-only {
