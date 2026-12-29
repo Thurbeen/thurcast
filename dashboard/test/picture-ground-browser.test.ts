@@ -222,6 +222,8 @@ describe("the ground of a picture or a model is a grey without hue", {
     "the film of Review": `<button class="inbox-item">${LETTER}</button>`,
     "a finding": `<span class="finding-pic">${ICON}</span>`,
     "a finding, opened": `<div class="thumb empty"><span class="mono">no image file</span></div>`,
+    "a tile whose model is being drawn": `<span class="pic">${LETTER}<img src="/later.png" alt=""></span>`,
+    "the facts on a model": `<div class="asset-view"><div class="mv-stage"><ul class="mv-facts"><li><i>12 triangles</i></li></ul></div></div>`,
     "a version": `<span class="version-preview"><i>no preview</i></span>`,
     "a version whose model is being drawn": `<span class="version-preview"><i>no preview</i><img src="/later.png" alt=""></span>`,
   };
@@ -243,17 +245,21 @@ describe("the ground of a picture or a model is a grey without hue", {
   };
 
   for (const [box, markup] of Object.entries(NO_PICTURE))
-    test(`what stands in for a missing picture is readable: ${box}`, async () => {
-      await drawAlone(markup);
-      const [ink, ground] = await browser.evaluate<[string, string]>(`(() => {
+    for (const scheme of ["dark", "light"])
+      test(`what stands on a ground without a picture is readable: ${box}; ${scheme}`, async () => {
+        await browser.send("Emulation.setEmulatedMedia", {
+          features: [{ name: "prefers-color-scheme", value: scheme }],
+        });
+        await drawAlone(markup);
+        const [ink, ground] = await browser.evaluate<[string, string]>(`(() => {
         const says = document.querySelector("#alone :is(.pic-blank, p > a, p, i, .ic, .mono)");
         const inkOf = says.querySelector("a") ?? says;
         let box = inkOf;
         while (getComputedStyle(box).backgroundColor === "rgba(0, 0, 0, 0)") box = box.parentElement;
         return [getComputedStyle(inkOf).color, getComputedStyle(box).backgroundColor];
       })()`);
-      assert.ok(contrast(rgbOf(ink), rgbOf(ground)) >= 4.5, `${ink} on ${ground}`);
-    });
+        assert.ok(contrast(rgbOf(ink), rgbOf(ground)) >= 4.5, `${ink} on ${ground}`);
+      });
 
   for (const [mark, markup] of Object.entries(ON_A_PICTURE))
     test(`nothing with a hue lies on a picture: ${mark}`, async () => {

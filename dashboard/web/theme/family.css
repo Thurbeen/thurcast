@@ -6,6 +6,7 @@
 :root {
   --family-bg-primary: light-dark(#f6f1ea, #15120f);
   --family-bg-secondary: light-dark(#ede5da, #1e1a16);
+  --family-bg-card: light-dark(#fffcf7, #1e1a16);
   --family-bg-code: light-dark(#fbf7f1, #0d0b09);
   --family-bg-hover: light-dark(#e6dccf, #2a241e);
   --family-text-primary: light-dark(#1d1915, #e0e0e0);

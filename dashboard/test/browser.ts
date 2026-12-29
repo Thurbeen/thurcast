@@ -16,7 +16,8 @@ export const VIEWPORTS: Viewport[] = [
   { name: "landscape-844", width: 844, height: 390, touch: true },
 ];
 
-export const FAILED_MARK = ":is(.s-failed, .machine-pulse i)";
+export const RED_WITHOUT_A_CONTROL =
+  ":is(.s-failed, .machine-pulse i, h1, h1 *, h2, h2 *, [aria-current] .ic, [aria-current] .ic *)";
 
 export function findChromium(): string | undefined {
   const candidates = [

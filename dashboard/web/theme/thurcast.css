@@ -1,32 +1,40 @@
 :root {
-  color-scheme: dark;
+  color-scheme: light dark;
   --bar-h: 58px;
   --g0: var(--family-bg-primary);
-  --g1: var(--family-bg-secondary);
-  --g2: var(--family-bg-hover);
+  --g1: var(--family-bg-card);
+  --menu: var(--family-bg-secondary);
+  --edge: var(--family-hud-edge);
+  --heading: var(--family-accent);
+  --focus: var(--family-green);
+  --wash: radial-gradient(
+    ellipse 70% 60% at 50% -10%,
+    color-mix(in srgb, var(--family-accent) 11%, transparent),
+    transparent
+  );
+  --g2: light-dark(var(--family-bg-secondary), var(--family-bg-hover));
   --g3: var(--family-border);
   --hair: var(--family-border);
   --coral: var(--family-accent);
-  --coral-ink: #2a0a06;
+  --coral-ink: light-dark(#fff, #2a0a06);
   --chip-hue: 174;
-  --proj: hsl(var(--chip-hue) 58% 56%);
   --bg: var(--g0);
   --bg-2: var(--g1);
   --surface: var(--g1);
   --surface-2: var(--g2);
   --line: var(--hair);
   --line-2: var(--g3);
-  --field-line: #7d7266;
+  --field-line: light-dark(#877868, #7d7266);
   --text: var(--family-text-primary);
   --muted: var(--family-text-secondary);
   --faint: var(--family-text-muted);
-  --ember: var(--proj);
+  --ember: var(--coral);
   --ember-2: var(--family-text-primary);
   --arcane: var(--family-blue);
   --blood: var(--family-accent);
   --moss: var(--family-green);
   --gold: var(--family-yellow);
-  --violet: #b98aff;
+  --violet: light-dark(#6a35c4, #b98aff);
   --well-picture: #cfcfcf;
   --well-model: #262626;
   --well-line: #8a8a8a;
@@ -43,7 +51,7 @@
   --state-running-line: var(--family-blue);
   --state-running-mark: "●";
   --state-waiting-for-you-ink: #1a1407;
-  --state-waiting-for-you-fill: var(--family-yellow);
+  --state-waiting-for-you-fill: #ffb627;
   --state-waiting-for-you-line: var(--family-yellow);
   --state-waiting-for-you-mark: "◆";
   --state-blocked-ink: var(--violet);
@@ -59,7 +67,7 @@
   --state-failed-line: var(--family-accent);
   --state-failed-mark: "!";
   --radius: 12px;
-  --shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+  --shadow: 0 10px 30px light-dark(rgba(60, 40, 20, 0.2), rgba(0, 0, 0, 0.45));
   --serif: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
   --sans: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --mono: "JetBrains Mono", ui-monospace, Menlo, monospace;
@@ -68,12 +76,12 @@
   --action: var(--coral);
   --action-ink: var(--coral-ink);
   --agent: var(--family-green);
-  --link: var(--family-text-primary);
+  --link: var(--family-green);
   --door: var(--family-green);
   --door-ink: var(--family-on-green);
   --door-code: var(--family-text-primary);
   --door-code-bg: var(--family-bg-code);
-  --pending: #3a2a10;
+  --pending: light-dark(#f8e4b4, #3a2a10);
   --pending-ink: var(--family-yellow);
   --side: 84px;
   --gap: 14px;

@@ -4,7 +4,7 @@ import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { after, before, describe, test } from "node:test";
 import { addBatch, batch, cli, makeWorld, stage, tempDir } from "../../core/test/runner/support.ts";
-import { Browser, FAILED_MARK, findChromium, markedPng, VIEWPORTS, type Viewport } from "./browser.ts";
+import { Browser, RED_WITHOUT_A_CONTROL, findChromium, markedPng, VIEWPORTS, type Viewport } from "./browser.ts";
 import { startDashboard } from "./dashboard-server.ts";
 
 const chromium = findChromium();
@@ -23,7 +23,7 @@ const CORAL = `(() => {
   const tone = getComputedStyle(probe).color;
   probe.remove();
   const ownText = (e) => [...e.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim());
-  const wears = (e) => { if (e.matches(${JSON.stringify(FAILED_MARK)})) return false; const s = getComputedStyle(e); return s.backgroundColor === tone || (s.color === tone && ownText(e)) || (s.borderTopColor === tone && parseFloat(s.borderTopWidth) > 0); };
+  const wears = (e) => { if (e.matches(${JSON.stringify(RED_WITHOUT_A_CONTROL)})) return false; const s = getComputedStyle(e); return s.backgroundColor === tone || (s.color === tone && ownText(e)) || (s.borderTopColor === tone && parseFloat(s.borderTopWidth) > 0); };
   const coral = [...document.querySelectorAll("body *")].filter(visible).filter(wears);
   return coral.filter((e) => !coral.some((outer) => outer !== e && outer.contains(e))).map((e) => e.dataset.action ?? e.tagName);
 })()`;

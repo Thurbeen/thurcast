@@ -1727,7 +1727,7 @@ function chart(hourly: number[]): string {
     })
     .join("");
   return `<div class="chart-box"><svg class="chart" viewBox="0 0 ${width} ${height}" preserveAspectRatio="none" role="img" aria-label="Images per hour over the last ${state.chartRange === 24 ? "24 hours" : "7 days"}, peak ${peak} per hour">
-    <defs><linearGradient id="ember-fade" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#ff6b2c" stop-opacity=".5"/><stop offset="1" stop-color="#ff6b2c" stop-opacity="0"/></linearGradient></defs>
+    <defs><linearGradient id="ember-fade" x1="0" x2="0" y1="0" y2="1"><stop offset="0" style="stop-color: var(--ember)" stop-opacity=".5"/><stop offset="1" style="stop-color: var(--ember)" stop-opacity="0"/></linearGradient></defs>
     <g class="grid"><line x1="0" y1="8" x2="${width}" y2="8"/><line x1="0" y1="84" x2="${width}" y2="84"/><line x1="0" y1="${height}" x2="${width}" y2="${height}"/></g>
     <path class="area" d="${area}"/><path class="line" d="${line}"/>${hits}</svg>
     <span class="chart-scale mono">${peak} / h</span></div>

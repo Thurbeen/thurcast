@@ -5,7 +5,15 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { after, before, describe, test } from "node:test";
 import { setTimeout as sleep } from "node:timers/promises";
-import { Browser, cornersShown, FAILED_MARK, findChromium, markedPng, VIEWPORTS, type Viewport } from "./browser.ts";
+import {
+  Browser,
+  cornersShown,
+  RED_WITHOUT_A_CONTROL,
+  findChromium,
+  markedPng,
+  VIEWPORTS,
+  type Viewport,
+} from "./browser.ts";
 import { startDashboard } from "./dashboard-server.ts";
 
 const ACTIVITY_READY = "document.querySelector('#gpu .chart') && !document.querySelector('#rentals .empty')";
@@ -465,7 +473,7 @@ describe("thurcast dashboard in a browser", {
           const tone = getComputedStyle(probe).color;
           probe.remove();
           const ownText = (e) => [...e.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim());
-          const wears = (e) => { if (e.matches(${JSON.stringify(FAILED_MARK)})) return false; const s = getComputedStyle(e); return s.backgroundColor === tone || (s.color === tone && ownText(e)) || (s.borderTopColor === tone && parseFloat(s.borderTopWidth) > 0); };
+          const wears = (e) => { if (e.matches(${JSON.stringify(RED_WITHOUT_A_CONTROL)})) return false; const s = getComputedStyle(e); return s.backgroundColor === tone || (s.color === tone && ownText(e)) || (s.borderTopColor === tone && parseFloat(s.borderTopWidth) > 0); };
           const coral = [...document.querySelectorAll("body *")].filter(visible).filter(wears);
           return coral.filter((e) => !coral.some((outer) => outer !== e && outer.contains(e)))
             .map((e) => (e.matches("a, button, summary, input") ? "control " : "") + name(e));

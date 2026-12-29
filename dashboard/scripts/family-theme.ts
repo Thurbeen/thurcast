@@ -12,6 +12,7 @@ export const SOURCE = {
 export const TAKEN = [
   "bg-primary",
   "bg-secondary",
+  "bg-card",
   "bg-code",
   "bg-hover",
   "text-primary",

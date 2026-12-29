@@ -40,39 +40,56 @@ describe("the family's tokens, copied from the thurbox website", () => {
   });
 });
 
-describe("the colours of the dark scheme", () => {
-  const colour = themeColours("dark");
-  const GROUNDS = ["--g0", "--g1", "--g2"];
-  const INKS = ["--text", "--muted", "--faint", "--action", "--agent", "--gold", "--moss", "--blood", "--arcane"];
-  const STATES = ["queued", "running", "waiting-for-you", "blocked", "done", "failed"];
+for (const scheme of ["dark", "light"] as const)
+  describe(`the colours of the ${scheme} scheme`, () => {
+    const colour = themeColours(scheme);
+    const GROUNDS = ["--g0", "--g1", "--menu", "--g2"];
+    const INKS = [
+      "--text",
+      "--heading",
+      "--link",
+      "--muted",
+      "--faint",
+      "--action",
+      "--agent",
+      "--gold",
+      "--moss",
+      "--blood",
+      "--arcane",
+    ];
+    const STATES = ["queued", "running", "waiting-for-you", "blocked", "done", "failed"];
 
-  for (const ground of GROUNDS)
-    test(`text and state colours are readable on ${ground}`, () => {
-      const inks = [...INKS, ...STATES.map((state) => `--state-${state}-line`)];
-      const faint = inks
-        .map((ink) => [ink, contrast(colour(ink), colour(ground))] as const)
-        .filter(([, ratio]) => ratio < MIN_TEXT_CONTRAST);
-      assert.deepEqual(faint, []);
+    for (const ground of GROUNDS)
+      test(`text and state colours are readable on ${ground}`, () => {
+        const inks = [...INKS, ...STATES.map((state) => `--state-${state}-line`)];
+        const faint = inks
+          .map((ink) => [ink, contrast(colour(ink), colour(ground))] as const)
+          .filter(([, ratio]) => ratio < MIN_TEXT_CONTRAST);
+        assert.deepEqual(faint, []);
+      });
+
+    test("plain and quiet text is readable on the tone of a selected entry", () => {
+      for (const ink of ["--text", "--muted"])
+        assert.ok(contrast(colour(ink), colour("--g3")) >= MIN_TEXT_CONTRAST, ink);
     });
 
-  test("plain and quiet text is readable on the tone of a selected entry", () => {
-    for (const ink of ["--text", "--muted"]) assert.ok(contrast(colour(ink), colour("--g3")) >= MIN_TEXT_CONTRAST, ink);
-  });
+    test("the page heads name the colour of the ground", () => {
+      for (const page of ["index.html", "welcome.html"]) {
+        const named =
+          new RegExp(`name="theme-color" content="#([0-9a-f]{6})" media="\\(prefers-color-scheme: ${scheme}\\)"`).exec(
+            readWeb(page),
+          )?.[1] ?? "";
+        assert.equal(named, Buffer.from(colour("--g0")).toString("hex"), page);
+      }
+    });
 
-  test("the page heads name the colour of the ground", () => {
-    for (const page of ["index.html", "welcome.html"]) {
-      const named = /name="theme-color" content="#([0-9a-f]{6})"/.exec(readWeb(page))?.[1] ?? "";
-      assert.equal(named, Buffer.from(colour("--g0")).toString("hex"), page);
-    }
+    test("the ink on a filled control or chip is readable", () => {
+      for (const [ink, fill] of [
+        ["--action-ink", "--action"],
+        ["--door-ink", "--door"],
+        ["--pending-ink", "--pending"],
+        ["--state-waiting-for-you-ink", "--state-waiting-for-you-fill"],
+      ] as const)
+        assert.ok(contrast(colour(ink), colour(fill)) >= MIN_TEXT_CONTRAST, `${ink} on ${fill}`);
+    });
   });
-
-  test("the ink on a filled control or chip is readable", () => {
-    for (const [ink, fill] of [
-      ["--action-ink", "--action"],
-      ["--door-ink", "--door"],
-      ["--pending-ink", "--pending"],
-      ["--state-waiting-for-you-ink", "--state-waiting-for-you-fill"],
-    ] as const)
-      assert.ok(contrast(colour(ink), colour(fill)) >= MIN_TEXT_CONTRAST, `${ink} on ${fill}`);
-  });
-});
