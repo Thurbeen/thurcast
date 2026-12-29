@@ -60,7 +60,7 @@ APP_COMMANDS = {
     "direction": ("show", "draft", "propose", "confirm", "dismiss"),
     "final": ("queue", "report"),
     "rental": ("spend", "watchdog", "provider", "account", "order", "grant", "revoke", "on", "ceiling", "agent-cap"),
-    "store": ("verify",),
+    "store": ("verify", "pin-versions"),
 }
 APP_RUN_VERBS = ("list", "show")
 APP_ASSET_VERBS = (
@@ -109,6 +109,7 @@ APP_SWITCHES = (
     "--new-seed",
     "--sheet",
     "--newest",
+    "--undo",
 )
 APP_CRASHED = 3
 

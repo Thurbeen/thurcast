@@ -9,7 +9,7 @@ import { planBatch } from "../src/runner/plan.ts";
 import { addToQueue, readQueue } from "../src/runner/queue.ts";
 import type { Batch } from "../src/runner/schema.ts";
 import { changed } from "../src/setting-changes.ts";
-import { versionsOf } from "../src/versions.ts";
+import { NO_FIXED_NUMBERS, versionsOf } from "../src/versions.ts";
 import { addBatch, batch, cli, makeWorld, readManifestJson, review, stage, type World } from "./runner/support.ts";
 
 const FILES = 420;
@@ -92,7 +92,7 @@ function regenerate(world: World, asked: Partial<Asked> = {}, comment = "too dar
 const run = (world: World, name: string) => cli(world, "run", "--batch", name);
 const manifestOf = (world: World) => readManifestJson(world, "lantern") as unknown as Manifest;
 const recordsOf = (world: World) =>
-  versionsOf(manifestOf(world)).map(({ number, steps }) => [
+  versionsOf(manifestOf(world), NO_FIXED_NUMBERS).map(({ number, steps }) => [
     number,
     ...steps.map(({ stage, record, kept }) => `${stage} ${kept ? "kept" : record.state}`),
   ]);
@@ -164,7 +164,7 @@ test("a later rerun of one step does not repeat what was said of the version bef
   run(world, queued.batch.name);
 
   assert.deepEqual(
-    versionsOf(manifestOf(world)).map(({ comment }) => comment),
+    versionsOf(manifestOf(world), NO_FIXED_NUMBERS).map(({ comment }) => comment),
     [undefined, "too dark", undefined],
   );
 });

@@ -11,7 +11,15 @@ import { isSameStep, type NotAsked, type ReviewAsks, type ReviewItem } from "./r
 import { clipped } from "./setting-differences.ts";
 import { type Changes, changesBetween, modelReported, SHORT_REVISION } from "./version-changes.ts";
 import { isAPicture } from "./two-decisions.ts";
-import { type AssetVersion, endOf, lastOfEachStage, totalsOf, type VersionStep, versionsOf } from "./versions.ts";
+import {
+  type AssetVersion,
+  endOf,
+  type FixedNumbers,
+  lastOfEachStage,
+  totalsOf,
+  type VersionStep,
+  versionsOf,
+} from "./versions.ts";
 
 export const NOT_A_VIEW = /^turntable_\d+\.|\.matte\.png$/;
 
@@ -413,7 +421,7 @@ function newestModelOf(asset: string, recorded: AssetVersion[]): string | undefi
   return versions.find(({ version }) => version === current)?.model;
 }
 
-export function currentModel(manifest: Manifest, recorded = versionsOf(manifest), kept?: KeptVersion): string | null {
+export function currentModel(manifest: Manifest, recorded: AssetVersion[], kept?: KeptVersion): string | null {
   const keptSteps = recorded.find(({ number }) => number === kept?.version)?.steps;
   const model = keptSteps ? lastModelOf(keptSteps) : newestModelOf(manifest.id, recorded);
   return model === undefined ? null : `${manifest.id}/${model}`;
@@ -424,11 +432,12 @@ export const hasItsResult = (asset: string, step: VersionStep): boolean =>
 
 export function versionLine(
   manifest: Manifest,
+  numbers: FixedNumbers,
   reviews: Review[],
   asked: ReviewAsks = { asks: [], asksNothing: [] },
   kept?: KeptVersion,
 ): VersionLine {
-  const reading = { asset: manifest.id, manifest, reviews, versions: versionsOf(manifest), asked };
+  const reading = { asset: manifest.id, manifest, reviews, versions: versionsOf(manifest, numbers), asked };
   const entries = reading.versions.map((version) => entryOf(reading, version));
   const asRecorded = entries.map((entry, index) => ({
     ...entry,
@@ -476,8 +485,8 @@ function sourcesOf(made: Outputs[], pinned: PinnedInputs[]): (model: Outputs) =>
 
 export function modelsIn(
   manifest: Manifest,
+  recorded: AssetVersion[],
   pinned: PinnedInputs[] = [],
-  recorded = versionsOf(manifest),
 ): Map<string, RecordedModel> {
   const made = recorded.flatMap(({ steps }) => steps.filter(({ kept }) => !kept).map(filesOf));
   const sourceOf = sourcesOf(made, pinned);

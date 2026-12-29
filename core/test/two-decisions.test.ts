@@ -10,7 +10,7 @@ import {
   pictureOf,
   resultIn3d,
 } from "../src/two-decisions.ts";
-import { versionsOf } from "../src/versions.ts";
+import { NO_FIXED_NUMBERS, versionsOf } from "../src/versions.ts";
 
 const hash = (name: string) => Buffer.from(name.padEnd(32, "-").slice(0, 32)).toString("hex");
 
@@ -74,7 +74,7 @@ const owner = () => "owner" as const;
 
 describe("the two decisions of a version", () => {
   test("are its picture and its last model, and no step between them", () => {
-    const [version] = versionsOf(manifest({ r1: wholeLine("r1") }));
+    const [version] = versionsOf(manifest({ r1: wholeLine("r1") }), NO_FIXED_NUMBERS);
     assert.ok(version);
 
     assert.equal(pictureOf(version, owner)?.stage, "concept");
@@ -89,6 +89,7 @@ describe("the two decisions of a version", () => {
           { stage: "final", files: ["final.png"], from: ["concept/r1/concept.png"] },
         ],
       }),
+      NO_FIXED_NUMBERS,
     );
     assert.ok(version);
 
@@ -104,6 +105,7 @@ describe("the two decisions of a version", () => {
           { stage: "concept", files: ["concept.png"], from: ["preview/r1/design-1.png"] },
         ],
       }),
+      NO_FIXED_NUMBERS,
     );
     assert.ok(version);
 
@@ -111,7 +113,7 @@ describe("the two decisions of a version", () => {
   });
 
   test("a picture whose batch asks no approval is no decision", () => {
-    const [version] = versionsOf(manifest({ r1: wholeLine("r1") }));
+    const [version] = versionsOf(manifest({ r1: wholeLine("r1") }), NO_FIXED_NUMBERS);
     assert.ok(version);
 
     assert.equal(
@@ -123,7 +125,7 @@ describe("the two decisions of a version", () => {
 
 test("views, a cutout, a mask, a winner, a model and an own step are between the two decisions", () => {
   const isThePictureKind = (made: Made) => {
-    const step = versionsOf(manifest({ r1: [made] }))[0]?.steps[0];
+    const step = versionsOf(manifest({ r1: [made] }), NO_FIXED_NUMBERS)[0]?.steps[0];
     assert.ok(step);
     return isAPlainPicture(step.stage, step.record);
   };
@@ -144,7 +146,7 @@ test("views, a cutout, a mask, a winner, a model and an own step are between the
 test("a model with only a check gate is not the 3D decision, and a later one does not hide the game model", () => {
   const dense = { stage: "alpha-seed-1", files: ["dense.glb"], from: ["concept/r1/concept.png"] };
   const line = wholeLine("r1").map((made) => (made.stage === "game" ? { ...made, state: "approved" as const } : made));
-  const versions = versionsOf(manifest({ r1: [...line, dense] }));
+  const versions = versionsOf(manifest({ r1: [...line, dense] }), NO_FIXED_NUMBERS);
   const [version] = versions;
   assert.ok(version);
 
@@ -173,6 +175,7 @@ describe("a picture is covered", () => {
         ].map((step) => (step.stage === approvedModel ? { ...step, state: "approved" as const } : step)),
         r4: [{ stage: "concept", files: ["concept.png"] }],
       }),
+      NO_FIXED_NUMBERS,
     );
 
   const approvedIn = (approvedModel: string) =>
@@ -197,7 +200,7 @@ describe("a picture is covered", () => {
       r2: [{ stage: "shape", files: ["shape.glb"], from: ["final/r1/final.png"] }],
     });
     for (const stage of undated) delete made.rounds.r1?.stages[stage]?.run;
-    return versionsOf(made);
+    return versionsOf(made, NO_FIXED_NUMBERS);
   };
 
   for (const undated of [[], ["concept"], ["game"], ["concept", "game", "final"]])

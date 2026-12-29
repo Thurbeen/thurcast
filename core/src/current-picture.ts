@@ -3,7 +3,7 @@ import { mediaOf } from "./media.ts";
 import { RENDER } from "./result-type.ts";
 import { fileWithinRound } from "./runner/plan.ts";
 import { type GateOf, makesAModel, modelOf, pictureOf } from "./two-decisions.ts";
-import { type AssetVersion, versionsOf } from "./versions.ts";
+import { type AssetVersion, type FixedNumbers, versionsOf } from "./versions.ts";
 
 const picturesIn = (files: Record<string, string>, nameOf: (path: string) => string) =>
   Object.entries(files).flatMap(([path, sha256]) =>
@@ -32,8 +32,13 @@ function currentIn(versions: AssetVersion[], gateOf: GateOf, kept: number | unde
   return approved ? picturesIn(approved.record.outputs, fileWithinRound) : [];
 }
 
-export function picturesOfAsset(manifest: Manifest, gateOf: GateOf, kept: number | undefined): AssetPictures {
-  const versions = versionsOf(manifest);
+export function picturesOfAsset(
+  manifest: Manifest,
+  numbers: FixedNumbers,
+  gateOf: GateOf,
+  kept: number | undefined,
+): AssetPictures {
+  const versions = versionsOf(manifest, numbers);
   const current = currentIn(versions, gateOf, kept);
   const drawn = versions.map(({ steps }) =>
     steps.filter(({ record }) => !makesAModel(record)).flatMap(({ record }) => Object.values(record.outputs)),

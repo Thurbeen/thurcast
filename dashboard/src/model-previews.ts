@@ -22,6 +22,7 @@ import {
   type PinnedInputs,
   type RecordedModel,
 } from "../../core/src/version-line.ts";
+import { fixedNumbers } from "../../core/src/version-numbers.ts";
 import { versionsOf } from "../../core/src/versions.ts";
 import type { Config } from "./config.ts";
 import { pictureTag, storedPicture, versionOf } from "./small-pictures.ts";
@@ -105,7 +106,11 @@ export const pinsOfAsset = (entries: QueueEntry[], asset: string): PinnedInputs[
   entries.flatMap(({ batch }) => batch.assets.flatMap(({ id, inputs }) => (id === asset && inputs ? [inputs] : [])));
 
 export function previewsOf(config: Config, manifest: Manifest, entries: QueueEntry[]): PreviewOf {
-  const models = modelsIn(manifest, pinsOfAsset(entries, manifest.id));
+  const models = modelsIn(
+    manifest,
+    versionsOf(manifest, fixedNumbers(config.store)),
+    pinsOfAsset(entries, manifest.id),
+  );
   return (path) => previewOfModel(config, path, models.get(path));
 }
 
@@ -125,9 +130,9 @@ function modelsOf(store: string, asset: string, pinned: PinnedInputs[]): AssetMo
   const stored = storedManifest(store, asset);
   if (!stored) return { models: new Map(), current: null };
   if (stored.contract === "v1") return { models: modelsInLiveRecord(stored.manifest), current: null };
-  const versions = versionsOf(stored.manifest);
+  const versions = versionsOf(stored.manifest, fixedNumbers(store));
   return {
-    models: modelsIn(stored.manifest, pinned, versions),
+    models: modelsIn(stored.manifest, versions, pinned),
     current: currentModel(stored.manifest, versions, keptVersion(store, asset)),
   };
 }

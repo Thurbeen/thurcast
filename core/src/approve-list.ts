@@ -29,6 +29,7 @@ import type { Review } from "./documents.ts";
 import type { ReviewNote } from "./schema/review-notes.ts";
 import { type Outputs, seenValue } from "./seen.ts";
 import { readJson } from "./store.ts";
+import { fixedNumbers } from "./version-numbers.ts";
 import { versionsOf } from "./versions.ts";
 
 export type Selection = { assets: string[]; what?: "picture" | "model" };
@@ -272,7 +273,7 @@ function recordTheList(
 function madeFrom(store: string, { asset, round, stage, outputs, at }: NotedReview): string | undefined {
   const files = new Set(Object.values(outputs));
   const isLater = (started: string | undefined) => started === undefined || Date.parse(started) >= Date.parse(at);
-  for (const { number, steps } of versionsOf(loadManifest(store, asset)))
+  for (const { number, steps } of versionsOf(loadManifest(store, asset), fixedNumbers(store)))
     for (const step of steps) {
       const isTheResult = step.round === round && step.stage === stage;
       const usesIt = Object.values(step.record.inputs).some((sha256) => files.has(sha256));

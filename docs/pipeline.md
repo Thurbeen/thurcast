@@ -125,9 +125,20 @@ An asset is the steps that were really run for it, read from its manifest alone:
 - The first steps are Version 1. A redo, or a rerun of a step that its starting version already has, starts the next version. Any other step joins the version that made its inputs, or the newest version when nothing in the asset made them. The steps of one batch that run again together are one version.
 - A step made from an earlier version's result keeps the steps before it: the new version lists them as kept, and they point at the records of the earlier one.
 - A version carries the redo comment that led to it. Its time and cost count its own steps only, with the number of steps that recorded none.
-- A round written before versions gets its number by the same rule each time it is read, step by step: a step made after a redo could then land in the first round.
+- A round written before versions gets its number by the same rule each time it is read, step by step: a step made after a redo could then land in the first round. Such a number can move when an old step runs again, until it is [fixed](#fixed-version-numbers).
 
 `thurcast asset steps ASSET [--version N]` prints the versions and the steps of one, each with its model and revision, place and GPU, time and cost; a missing fact reads `not recorded`. `thurcast asset compare ASSET [N] [M]` puts two versions step under step, by default the two newest, says [what differs in the settings](#what-differs-in-the-settings), and draws one sheet of the pictures of the steps that ran again; `--sheet` draws the preview of each version instead. `GET /p/<project>/api/asset-steps?asset=ID&version=N` and `GET /p/<project>/api/asset-compare?asset=ID&a=N&b=M` serve the same answers to a page, without the sheet and without absolute paths.
+
+### Fixed version numbers
+
+The runner writes the version in each round it creates. `thurcast store pin-versions` does the same for the older rounds: it writes the number that each of their steps shows now to `_pipeline/version-numbers.json` ([store contract](store-contract.md#versions-and-titles)), and makes the [project id](store-contract.md#documents) when there is none. No manifest changes.
+
+- The number in the round counts first, then the fixed one, then the rule above.
+- `--dry-run` says how many steps of how many assets would be fixed, and writes nothing. `--undo` removes the fixed numbers and keeps the project id, since a game may name it.
+- Run again, it adds only the steps that have no fixed number, and never changes one.
+- Once the file exists, the runner adds the number of a step that joins an older round, before it writes the manifest. A number without a step is ignored.
+- It reads every version again with the fixed numbers before it writes. If one would read differently, it names the asset and writes nothing.
+- It is refused while a run works, and when a manifest is of version 1 or cannot be read. A damaged `version-numbers.json` is an error that names the file, for this command and for every reader. Numbers are never worked out in its place. Restore the file, or delete it and run the command again: that fixes the numbers as they read at that moment.
 
 ### The line of versions
 

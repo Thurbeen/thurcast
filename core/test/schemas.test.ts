@@ -48,6 +48,7 @@ test("every document of the contract has a schema with an id and a title", () =>
     "pipeline-carried-over",
     "pipeline-versions",
     "project",
+    "project-id",
     "proposals",
     "queue-entry",
     "references",
@@ -58,6 +59,7 @@ test("every document of the contract has a schema with an id and a title", () =>
     "reviews",
     "settings",
     "store",
+    "version-numbers",
   ]);
   for (const [name, schema] of Object.entries(generated)) {
     assert.equal(schema.$schema, "https://json-schema.org/draft/2020-12/schema");
