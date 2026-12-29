@@ -2,7 +2,8 @@ import type { StageState, Stop } from "../documents.ts";
 import type { Publisher } from "./events.ts";
 import { recordRelease } from "./hold.ts";
 import { recordEvent } from "./journal.ts";
-import { isHeld, runnerLockName, tryLock } from "./lock.ts";
+import { isHeld, runnerLockName } from "./lock.ts";
+import { asTheOnlyWriter } from "./only-writer.ts";
 import { applyReviews, loadManifests, planBatch, readReviews, type StagePlan, type Todo } from "./plan.ts";
 import {
   assertRunnerStore,
@@ -21,20 +22,6 @@ const NOTHING_TO_START = new Set<QueueEntry["state"]>(["done", "stopped"]);
 export type StoppedJob = { asset: string; stage: string; round: string; job_key: string };
 
 type LeftJob = StagePlan & Todo & { previous: NonNullable<Todo["previous"]> };
-
-async function asTheOnlyWriter<T>(store: string, holder: string, work: () => Promise<T>): Promise<T> {
-  assertRunnerStore(store);
-  const storeLock = await tryLock(runnerLockName(store), holder);
-  if ("heldBy" in storeLock)
-    throw new Refusal(
-      `a runner is working on ${store} (${storeLock.heldBy}); it kills nothing: end that runner first, then stop the batch`,
-    );
-  try {
-    return await work();
-  } finally {
-    await storeLock.release();
-  }
-}
 
 function entryOf(store: string, name: string): QueueEntry {
   const entry = readQueue(store).find((candidate) => candidate.batch.name === name);

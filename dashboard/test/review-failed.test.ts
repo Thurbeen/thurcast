@@ -17,7 +17,7 @@ import {
 import { pipelineSavedByAnEarlierRelease } from "../../core/test/saved-pipeline.ts";
 import { keepVersion } from "../../core/src/current-version.ts";
 import { loadManifest } from "../../core/src/runner/plan.ts";
-import { versionsOf } from "../../core/src/versions.ts";
+import { NO_FIXED_NUMBERS, versionsOf } from "../../core/src/versions.ts";
 import { loadDashboard } from "../src/config.ts";
 import { inbox } from "../src/inbox.ts";
 import { workflowGraph } from "../src/steps.ts";
@@ -98,7 +98,7 @@ test("a failed step of a version that a newer one replaced leaves the list", () 
   });
   assert.equal(addBatch(world, again).code, 0);
   cli(world, "run");
-  assert.equal(versionsOf(loadManifest(world.store, "lantern")).length, 2);
+  assert.equal(versionsOf(loadManifest(world.store, "lantern"), NO_FIXED_NUMBERS).length, 2);
   assert.deepEqual(failedIn(config), []);
 });
 

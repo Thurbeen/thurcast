@@ -4,13 +4,13 @@ import { join } from "node:path";
 import { test } from "node:test";
 import type { Manifest } from "../src/documents.ts";
 import { queueRerun } from "../src/runner/local.ts";
-import { type AssetVersion, versionsOf } from "../src/versions.ts";
+import { type AssetVersion, NO_FIXED_NUMBERS, versionsOf } from "../src/versions.ts";
 import { scratchFolder, writePng } from "./mesh/shapes.ts";
 import { addBatch, batch, cli, makeWorld, readManifestJson, review, stage, type World } from "./runner/support.ts";
 import { pipelineSavedByAnEarlierRelease } from "./saved-pipeline.ts";
 
 const manifestOf = (world: World, asset = "lantern") => readManifestJson(world, asset) as unknown as Manifest;
-const versions = (world: World, asset?: string) => versionsOf(manifestOf(world, asset));
+const versions = (world: World, asset?: string) => versionsOf(manifestOf(world, asset), NO_FIXED_NUMBERS);
 const shown = ({ number, from, comment, steps }: AssetVersion) => ({
   number,
   ...(from === undefined ? {} : { from }),
@@ -64,7 +64,9 @@ test("steps with no need between them are in the order they started, not in the 
   const manifest = JSON.parse(readFileSync(path, "utf8"));
   const { bake, cutout } = manifest.rounds.r1.stages;
   [bake.run.started_at, cutout.run.started_at] = [cutout.run.started_at, bake.run.started_at];
-  assert.deepEqual(versionsOf(manifest).map(shown), [{ number: 1, steps: ["picture r1", "cutout r1", "bake r1"] }]);
+  assert.deepEqual(versionsOf(manifest, NO_FIXED_NUMBERS).map(shown), [
+    { number: 1, steps: ["picture r1", "cutout r1", "bake r1"] },
+  ]);
 });
 
 test("a rerun of the first step starts a version that holds only what was run for it", () => {
@@ -250,13 +252,13 @@ test("a store written before versions gets them by the same rule, also when a st
   const { r1 } = manifest.rounds;
   r1.created_at = "2026-12-01T10:00:00.000Z";
   manifest.rounds["r1-2"].created_at = "2026-12-02T10:00:00.000Z";
-  assert.deepEqual(versionsOf(manifest).map(shown), [
+  assert.deepEqual(versionsOf(manifest, NO_FIXED_NUMBERS).map(shown), [
     { number: 1, steps: ["picture r1", "shape r1"] },
     { number: 2, from: 1, comment: "too dark", steps: ["picture r1-2", "shape r1-2"] },
   ]);
   r1.stages.shape = manifest.rounds["r1-2"].stages.shape;
   delete manifest.rounds["r1-2"].stages.shape;
-  assert.deepEqual(versionsOf(manifest).map(shown), [
+  assert.deepEqual(versionsOf(manifest, NO_FIXED_NUMBERS).map(shown), [
     { number: 1, steps: ["picture r1"] },
     { number: 2, from: 1, comment: "too dark", steps: ["picture r1-2", "shape r1"] },
   ]);
@@ -272,7 +274,7 @@ test("the totals of a version count its own steps, and how many recorded no cost
   delete first.stages.shape.run;
   Object.assign(second.stages.shape.run, { seconds: 30, cost: { usd: 0.5 } });
   assert.deepEqual(
-    versionsOf(manifest).map(({ totals }) => totals),
+    versionsOf(manifest, NO_FIXED_NUMBERS).map(({ totals }) => totals),
     [
       { steps: 2, seconds: 60, cost: 0.25, without_seconds: 1, without_cost: 1 },
       { steps: 1, seconds: 30, cost: 0.5, without_seconds: 0, without_cost: 0 },
@@ -319,7 +321,7 @@ test("a step made from hundreds of files is placed at once", () => {
     },
   } as unknown as Manifest;
   const started = performance.now();
-  const [only, ...others] = versionsOf(manifest);
+  const [only, ...others] = versionsOf(manifest, NO_FIXED_NUMBERS);
   assert.deepEqual(others, []);
   assert.deepEqual(
     only?.steps.map(({ stage }) => stage),

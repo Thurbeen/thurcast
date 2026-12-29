@@ -1,4 +1,3 @@
-import { existsSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { changingAlone } from "./changing-alone.ts";
 import { NAME } from "./compat.ts";
@@ -9,25 +8,17 @@ import { recordEvent } from "./runner/journal.ts";
 import { PIPELINE } from "./runner/queue.ts";
 import { CurrentVersions, type KeptVersion } from "./schema/current.ts";
 import { readJson, readManifest } from "./store.ts";
+import { readerOfUnchangedFiles } from "./unchanged-file.ts";
+import { fixedNumbers } from "./version-numbers.ts";
 import { type AssetVersion, type VersionStep, versionsOf } from "./versions.ts";
 
 const currentPath = (store: string) => join(store, PIPELINE, "current.json");
 
 type Kept = CurrentVersions["assets"];
 
-const lastRead = new Map<string, { mark: string; kept: Kept }>();
+const readKept = readerOfUnchangedFiles((path): Kept => parse(CurrentVersions, readJson(path), path).assets);
 
-export function keptVersions(store: string): Kept {
-  const path = currentPath(store);
-  if (!existsSync(path)) return {};
-  const { ino, size, mtimeNs } = statSync(path, { bigint: true });
-  const mark = [ino, size, mtimeNs].join("/");
-  const known = lastRead.get(path);
-  if (known?.mark === mark) return known.kept;
-  const kept = parse(CurrentVersions, readJson(path), path).assets;
-  lastRead.set(path, { mark, kept });
-  return kept;
-}
+export const keptVersions = (store: string): Kept => readKept(currentPath(store)) ?? {};
 
 export const keptVersion = (store: string, asset: string): KeptVersion | undefined => own(keptVersions(store), asset);
 
@@ -41,7 +32,7 @@ export function keptSteps(store: string, asset: string): VersionStep[] | undefin
   if (!kept) return undefined;
   const stored = readManifest(store, asset);
   if (stored.contract === "v1") return undefined;
-  return versionsOf(stored.manifest).find(({ number }) => number === kept.version)?.steps;
+  return versionsOf(stored.manifest, fixedNumbers(store)).find(({ number }) => number === kept.version)?.steps;
 }
 
 export const versionToOpen = (store: string, asset: string, versions: AssetVersion[]): AssetVersion | undefined =>

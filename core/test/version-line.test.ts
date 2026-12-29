@@ -4,7 +4,7 @@ import { describe, test } from "node:test";
 import type { Manifest, Review, StageRecord } from "../src/documents.ts";
 import { type ReviewAsks, whatReviewAsks } from "../src/review-asks.ts";
 import { currentModel, type LineEntry, versionLine } from "../src/version-line.ts";
-import { versionsOf } from "../src/versions.ts";
+import { NO_FIXED_NUMBERS, versionsOf } from "../src/versions.ts";
 
 const hashOf = (text: string) => createHash("sha256").update(text).digest("hex");
 const PICTURE_MODEL = "black-forest-labs/FLUX.2-klein-4B@e7b7dc27f91deacad38e78976d1f2b499d76a294";
@@ -56,7 +56,8 @@ const manifestOf = (rounds: Record<string, Round>): Manifest => ({
   ),
 });
 
-const lineOf = (rounds: Record<string, Round>, reviews: Review[] = []) => versionLine(manifestOf(rounds), reviews);
+const lineOf = (rounds: Record<string, Round>, reviews: Review[] = []) =>
+  versionLine(manifestOf(rounds), NO_FIXED_NUMBERS, reviews);
 const only = (entries: LineEntry[], version: number) => {
   const found = entries.find((entry) => entry.version === version);
   assert.ok(found, `no Version ${version}`);
@@ -246,25 +247,26 @@ describe("the versions of an asset as one line", () => {
       const manifest = manifestOf({
         r1: { day: 1, steps: { shape, game: { files: ["game.glb"], ...usesTheModel } } },
       });
-      const asked = whatReviewAsks("lantern", versionsOf(manifest), {
+      const asked = whatReviewAsks("lantern", versionsOf(manifest, NO_FIXED_NUMBERS), {
         waiting: [{ round: "r1", stage: "game" }],
         settled: [],
         approvedIn3d: [],
       });
-      assert.equal(versionLine(manifest, [approval(3)], asked).versions[0]?.state, "checked");
+      assert.equal(versionLine(manifest, NO_FIXED_NUMBERS, [approval(3)], asked).versions[0]?.state, "checked");
     });
 
     test("does not hide a step that waits for the person before the model, or one that Review does not ask about", () => {
       const manifest = manifestOf({
         r1: { day: 1, steps: { picture: picture(1), shape, turntable: { files: ["still.png"], ...usesTheModel } } },
       });
-      const { asks } = whatReviewAsks("lantern", versionsOf(manifest), {
+      const { asks } = whatReviewAsks("lantern", versionsOf(manifest, NO_FIXED_NUMBERS), {
         waiting: [{ round: "r1", stage: "picture" }],
         settled: [],
         approvedIn3d: [],
       });
       const at = { asset: "lantern", round: "r1", version: 1, by: 1, group: "3d" as const };
-      const stateIf = (asked: ReviewAsks) => versionLine(manifest, [approval(3)], asked).versions[0]?.state;
+      const stateIf = (asked: ReviewAsks) =>
+        versionLine(manifest, NO_FIXED_NUMBERS, [approval(3)], asked).versions[0]?.state;
       assert.equal(asks.length, 1);
       assert.deepEqual(
         [
@@ -317,7 +319,10 @@ describe("the versions of an asset as one line", () => {
       const { versions, current } = lineOf(rounds, [{ ...approval(3), round: "r2" }]);
       const { state, fault } = only(versions, 2);
       assert.deepEqual([state, fault?.said, current], ["approved", "out of GPU memory", 1]);
-      assert.equal(currentModel(manifestOf(rounds)), "lantern/shape/r1/old.glb");
+      assert.equal(
+        currentModel(manifestOf(rounds), versionsOf(manifestOf(rounds), NO_FIXED_NUMBERS)),
+        "lantern/shape/r1/old.glb",
+      );
     });
   });
 
@@ -576,7 +581,7 @@ describe("the versions of an asset as one line", () => {
       };
       give("r1", { front: "a", side: "b" });
       give("r2", now);
-      const list = only(versionLine(manifest, []).versions, 2).changed?.list ?? [];
+      const list = only(versionLine(manifest, NO_FIXED_NUMBERS, []).versions, 2).changed?.list ?? [];
       return list.flatMap((change) => (change.what === "input" ? change.names : []));
     };
     assert.deepEqual(namesAfter({ front: "b", side: "a" }), ["front", "side"]);
@@ -693,10 +698,16 @@ describe("the versions of an asset as one line", () => {
     ];
     for (const [steps, version, model] of cases) {
       const rounds = withSecond(steps);
-      assert.deepEqual([lineOf(rounds).current, currentModel(manifestOf(rounds))], [version, model]);
+      assert.deepEqual(
+        [lineOf(rounds).current, currentModel(manifestOf(rounds), versionsOf(manifestOf(rounds), NO_FIXED_NUMBERS))],
+        [version, model],
+      );
     }
     const onlyOne = { r1: { day: 1, steps: { shape, game: { state: "failed" as const, error: "out of memory" } } } };
-    assert.deepEqual([lineOf(onlyOne).current, currentModel(manifestOf(onlyOne))], [1, "lantern/shape/r1/mesh.glb"]);
+    assert.deepEqual(
+      [lineOf(onlyOne).current, currentModel(manifestOf(onlyOne), versionsOf(manifestOf(onlyOne), NO_FIXED_NUMBERS))],
+      [1, "lantern/shape/r1/mesh.glb"],
+    );
   });
 
   test("a version Review no longer asks about stays current while the one that replaced it has a failed step", () => {
@@ -709,14 +720,14 @@ describe("the versions of an asset as one line", () => {
         steps: { shape: { ...shape, state: "approved" }, game: { state: "failed", error: "out of memory" } },
       },
     });
-    const asked = whatReviewAsks("lantern", versionsOf(manifest), {
+    const asked = whatReviewAsks("lantern", versionsOf(manifest, NO_FIXED_NUMBERS), {
       waiting: [{ round: "r1", stage: "shape" }],
       settled: [],
       approvedIn3d: [],
     });
-    const { versions, current } = versionLine(manifest, [], asked);
+    const { versions, current } = versionLine(manifest, NO_FIXED_NUMBERS, [], asked);
     assert.deepEqual([current, only(versions, 1).state], [1, "replaced by Version 2"]);
-    assert.equal(currentModel(manifest), "lantern/shape/r1/mesh.glb");
+    assert.equal(currentModel(manifest, versionsOf(manifest, NO_FIXED_NUMBERS)), "lantern/shape/r1/mesh.glb");
   });
 
   test("a version that only draws an earlier model again has that picture as its result", () => {
@@ -782,7 +793,7 @@ describe("the versions of an asset as one line", () => {
     const series = { files: sheets, from: sheets.map((file) => `sheets/r1/${file}`) };
     const manifest = manifestOf({ r1: { day: 1, steps: { sheets: { files: sheets }, series } } });
     const started = performance.now();
-    const { versions } = versionLine(manifest, []);
+    const { versions } = versionLine(manifest, NO_FIXED_NUMBERS, []);
     const took = performance.now() - started;
     assert.equal(versions.length, 1);
     assert.ok(took < 1000, `the line took ${Math.round(took)} ms`);
@@ -799,18 +810,24 @@ describe("a version a person keeps comes before the newest one that ended well",
 
   test("it is current with its model, also when a step of it failed", () => {
     const manifest = manifestOf(rounds);
-    const line = versionLine(manifest, [], undefined, kept);
+    const line = versionLine(manifest, NO_FIXED_NUMBERS, [], undefined, kept);
     assert.equal(line.versions[0]?.state, "failed");
-    assert.deepEqual([versionLine(manifest, []).current, currentModel(manifest)], [3, "lantern/shape/r3/model.glb"]);
     assert.deepEqual(
-      [line.current, currentModel(manifest, versionsOf(manifest), kept)],
+      [
+        versionLine(manifest, NO_FIXED_NUMBERS, []).current,
+        currentModel(manifest, versionsOf(manifest, NO_FIXED_NUMBERS)),
+      ],
+      [3, "lantern/shape/r3/model.glb"],
+    );
+    assert.deepEqual(
+      [line.current, currentModel(manifest, versionsOf(manifest, NO_FIXED_NUMBERS), kept)],
       [1, "lantern/shape/r1/model.glb"],
     );
   });
 
   test("a kept version with only a picture shows no model of another one", () => {
     const pictured = manifestOf({ ...rounds, r1: { day: 1, version: 1, steps: { picture: { files: ["a.png"] } } } });
-    assert.equal(currentModel(pictured, versionsOf(pictured), kept), null);
+    assert.equal(currentModel(pictured, versionsOf(pictured, NO_FIXED_NUMBERS), kept), null);
   });
 
   test("a kept version shows the model it takes over from an earlier one", () => {
@@ -819,7 +836,7 @@ describe("a version a person keeps comes before the newest one that ended well",
       r2: { day: 2, version: 2, steps: { check: { files: ["view.png"], from: ["shape/r1/model.glb"] } } },
       r3: { day: 3, version: 3, steps: { shape: { files: ["model.glb"] } } },
     });
-    const versions = versionsOf(taken);
+    const versions = versionsOf(taken, NO_FIXED_NUMBERS);
     const holders = versions.filter(({ steps }) => steps.some((step) => step.kept && step.stage === "shape"));
     assert.deepEqual(
       holders.map(({ number }) => number),

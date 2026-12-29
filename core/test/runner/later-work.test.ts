@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { describe, test } from "node:test";
 import { keepVersion } from "../../src/current-version.ts";
 import { loadManifest } from "../../src/runner/plan.ts";
-import { versionsOf } from "../../src/versions.ts";
+import { NO_FIXED_NUMBERS, versionsOf } from "../../src/versions.ts";
 import { goOn } from "../../src/waiting-pictures.ts";
 import { recordReview } from "../../src/runner/reviews.ts";
 import { stepsReport } from "../../src/steps.ts";
@@ -219,7 +219,7 @@ describe("pictures and files that are only alike", () => {
     const given = { file: "given.png", sha256: createHash("sha256").update("given").digest("hex") };
     for (const name of ["first", "kept"])
       make(world, name, pinned("sculpt", { "picture.png": given }, { files: [`${name}.glb`] }), [stage("sculpt")]);
-    const version = versionsOf(loadManifest(world.store, "lantern")).at(-1)?.number ?? 0;
+    const version = versionsOf(loadManifest(world.store, "lantern"), NO_FIXED_NUMBERS).at(-1)?.number ?? 0;
     keepVersion(world.store, "lantern", { version, was: 1, kept_by: "owner" });
     const params = { files: ["a.glb"], fail_in_round: "old" };
     make(world, "old", pinned("sculpt", { "picture.png": given }, params), [stage("sculpt")]);

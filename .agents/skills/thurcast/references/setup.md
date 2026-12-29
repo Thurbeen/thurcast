@@ -20,4 +20,6 @@
 
 `thurcast store verify` checks every file of the store against its recorded hash and names each one that is missing or changed.
 
+`thurcast store pin-versions --dry-run` counts the steps made before versions were recorded, whose version number can still move when an old step runs again. `thurcast store pin-versions` fixes the numbers as they are shown now; it changes no manifest, and `thurcast store pin-versions --undo` removes them. It is refused while a run works. Run it when the person asks for fixed numbers or a number moved.
+
 `thurcast settings get` shows each project's storage roots. To move a store, a bulk folder or the default bulk root: `thurcast settings set store FOLDER --check`, `thurcast settings set bulk FOLDER --check` or `thurcast settings set bulk-root FOLDER --check` reports what the move finds and changes nothing. Run it again without `--check` to apply; `--confirm-empty` is needed when the new folder is empty and the old one is not: it states that the person will move the files, so add it only after the person said so. A check that finds a problem exits 1. Moving the files themselves is the person's job.
