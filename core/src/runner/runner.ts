@@ -14,7 +14,7 @@ import {
 } from "../rental/provisioner.ts";
 import { gatesOf } from "../asked-steps.ts";
 import type { Starter } from "../rental/allowance.ts";
-import { sourcePicture, withSource } from "../source-picture.ts";
+import { recordedSource, sourcePicture, withSource } from "../source-picture.ts";
 import { fixedNumbers, fixNumberOfNewStep } from "../version-numbers.ts";
 import { makesAModel } from "../two-decisions.ts";
 import { readJson } from "../store.ts";
@@ -566,10 +566,12 @@ async function runAsTheOnlyRunner(options: RunOptions, holder: string): Promise<
     return { state: "failed", error };
   };
 
-  const pictureBehind = (job: PlannedJob) => {
+  const pictureBehind = (job: PlannedJob, result: JobResult) => {
     const manifest = manifests.get(job.asset);
     const gateOf = gatesOf(everyValidEntry.map(({ batch }) => ({ batch, plans: [] })));
-    return manifest && sourcePicture(manifest, fixedNumbers(store), { round: job.round, stage: job.stage }, gateOf);
+    if (!manifest) return undefined;
+    const model = { round: job.round, stage: job.stage };
+    return sourcePicture(manifest, fixedNumbers(store), model, gateOf, recordedSource(result));
   };
 
   const finish = async (
@@ -584,7 +586,7 @@ async function runAsTheOnlyRunner(options: RunOptions, holder: string): Promise<
     if (result.status === "failed")
       throw new JobFailure(result.error ?? "the worker reported a failure and gave no error");
     const outputs = await adoptOutputs(store, dir, job.batch.name, document, result, definitionOf(job)?.storage);
-    const picture = makesAModel({ outputs }) ? pictureBehind(job) : undefined;
+    const picture = makesAModel({ outputs }) ? pictureBehind(job, result) : undefined;
     const produced = {
       outputs,
       ...(result.checks ? { checks: result.checks } : {}),
