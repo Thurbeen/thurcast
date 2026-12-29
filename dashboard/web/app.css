@@ -884,6 +884,9 @@ a.card:hover {
 a.btn:not(.approve, .reject) {
   color: var(--link);
 }
+a.btn:is(.approve, .reject) {
+  text-decoration: none;
+}
 .btn:hover:not(:disabled) {
   filter: brightness(1.12);
 }
@@ -3404,7 +3407,6 @@ div.stage-col {
 }
 .message .btn {
   margin-top: 24px;
-  min-height: 44px;
 }
 .start-states {
   display: flex;
