@@ -6864,6 +6864,7 @@ a.line-step:hover b {
     gap: 4px;
   }
   .idea-card .state-chip {
+    margin-right: 0;
     padding: 0 4px;
   }
   .idea-card .state-chip::before {
