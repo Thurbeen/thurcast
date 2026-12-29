@@ -471,7 +471,7 @@ a.card:hover {
   transform: translateY(-1px);
 }
 .kpi {
-  font: 600 30px var(--display);
+  font: 600 30px / 1.32 var(--display);
   font-variant-numeric: tabular-nums;
   line-height: 1.15;
   margin-top: 4px;
@@ -579,7 +579,7 @@ a.card:hover {
   font: 600 14px var(--mono);
 }
 .batch-name {
-  font: 600 17px var(--display);
+  font: 600 17px / 1.32 var(--display);
 }
 .queue {
   list-style: none;
@@ -738,7 +738,7 @@ a.card:hover {
   align-items: center;
   gap: 8px;
   margin: 22px 0 10px;
-  font: 600 16px var(--display);
+  font: 600 16px / 1.32 var(--display);
 }
 .banner {
   display: flex;
@@ -1106,7 +1106,7 @@ input[type="color"] {
   min-width: 0;
 }
 .panel h2 {
-  font: 600 20px var(--display);
+  font: 600 20px / 1.32 var(--display);
   margin: 0 0 2px;
   display: flex;
   align-items: center;
@@ -1229,7 +1229,7 @@ input[type="color"] {
   margin-bottom: 12px;
 }
 .gallery-head h2 {
-  font: 600 20px var(--display);
+  font: 600 20px / 1.32 var(--display);
   margin: 0 0 4px;
   display: flex;
   gap: 8px;
@@ -1269,7 +1269,7 @@ input[type="color"] {
   display: flex;
   gap: 8px;
   align-items: center;
-  font: 600 15px var(--display);
+  font: 600 15px / 1.32 var(--display);
   min-width: 0;
 }
 .asset-name > span:last-child {
@@ -1336,7 +1336,7 @@ input[type="color"] {
   min-width: 0;
 }
 .tile h3 {
-  font: 600 16px var(--display);
+  font: 600 16px / 1.32 var(--display);
   margin: 0 0 8px;
   display: flex;
   gap: 8px;
@@ -1527,7 +1527,7 @@ input[type="color"] {
   outline-offset: 2px;
 }
 .finding h3 {
-  font: 600 16px var(--display);
+  font: 600 16px / 1.32 var(--display);
   margin: 0 0 6px;
   display: flex;
   gap: 8px;
@@ -1839,7 +1839,7 @@ details.rules ul {
   min-width: 0;
 }
 .accent-head .big {
-  font: 600 26px var(--display);
+  font: 600 26px / 1.32 var(--display);
   font-variant-numeric: tabular-nums;
 }
 .glow {
@@ -1909,7 +1909,7 @@ details.rules ul {
   align-items: center;
   gap: 8px;
   margin: 0 0 6px;
-  font: 600 16px var(--display);
+  font: 600 16px / 1.32 var(--display);
   flex-wrap: wrap;
 }
 .main > .card,
@@ -6693,7 +6693,7 @@ a.line-step:hover b {
 }
 .idea-group h2 {
   margin: 0;
-  font: 700 18px var(--display);
+  font: 700 18px / 1.32 var(--display);
 }
 .idea-row {
   display: grid;
@@ -6785,7 +6785,7 @@ a.line-step:hover b {
 .idea-unlinked h2,
 .idea-without-asset h2 {
   margin: 0 0 8px;
-  font: 700 18px var(--display);
+  font: 700 18px / 1.32 var(--display);
 }
 .idea-family > .idea-assets {
   padding: 6px 0 16px 30px;
@@ -7093,7 +7093,7 @@ a.line-step:hover b {
   min-width: 0;
   margin: 0;
   overflow-wrap: anywhere;
-  font: 700 18px var(--display);
+  font: 700 18px / 1.32 var(--display);
 }
 .idea-panel .idea-face {
   flex: none;
@@ -7109,7 +7109,7 @@ a.line-step:hover b {
 }
 .idea-comes h3 {
   margin: 0 0 8px;
-  font: 700 15px var(--display);
+  font: 700 15px / 1.32 var(--display);
 }
 .idea-comes p {
   margin: 0;
@@ -7290,7 +7290,7 @@ a.line-step:hover b {
 }
 .direction-card h2 {
   margin: 0;
-  font: 700 20px var(--display);
+  font: 700 20px / 1.32 var(--display);
 }
 .direction-part h3,
 .direction-side h3 {
