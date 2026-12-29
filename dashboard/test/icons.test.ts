@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
@@ -43,6 +43,19 @@ test("the build copies the moving mark for a light and a dark ground", () => {
     );
 });
 
-test("the family's logo is the only one in the repository", () => {
+test("brand/ holds the family's logo and the program that exports it, nothing else", () => {
   assert.deepEqual(readdirSync(join(DASHBOARD, "..", "brand")).sort(), ["family", "icons.ts"]);
+});
+
+test("every icon the dashboard and the setup page link is in the build", () => {
+  for (const page of ["index.html", "welcome.html"]) {
+    const html = readFileSync(join(DIST, page), "utf8");
+    const icons = [...html.matchAll(/<link rel="(?:icon|apple-touch-icon)" href="\/([^"]+)"/g)].map(([, file]) => file);
+    assert.ok(icons.includes("icon.svg"), page);
+    assert.deepEqual(
+      icons.filter((file) => !existsSync(join(DIST, file))),
+      [],
+      page,
+    );
+  }
 });
