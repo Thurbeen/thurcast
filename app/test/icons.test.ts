@@ -18,7 +18,7 @@ test("the bundle lists every app icon size, largest first for the window", () =>
   );
 });
 
-test("the build exported every app icon from the current masters", () => {
+test("the build exported every app icon from the current master", () => {
   assert.deepEqual(iconProblems(ICONS, ICON_SIZES.app), []);
 });
 

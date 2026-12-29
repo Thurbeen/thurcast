@@ -1,13 +1,11 @@
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { basename, dirname, join } from "node:path";
+import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const BRAND = dirname(fileURLToPath(import.meta.url));
-export const MASTER = join(BRAND, "icon.svg");
-export const SMALL = join(BRAND, "icon-small.svg");
-export const SMALLEST_MASTER_SIZE = 48;
+export const FAMILY = join(dirname(fileURLToPath(import.meta.url)), "family");
+export const MASTER = join(FAMILY, "icon.svg");
 export const STAMP = "exported-icons.json";
 
 export const ICON_SIZES = {
@@ -16,7 +14,6 @@ export const ICON_SIZES = {
 } as const;
 
 export const fileOf = (size: number) => `${size}x${size}.png`;
-export const sourceOf = (size: number) => (size < SMALLEST_MASTER_SIZE ? SMALL : MASTER);
 const digest = (file: string) => createHash("sha256").update(readFileSync(file)).digest("hex");
 
 function pngSize(file: string): number[] {
@@ -26,14 +23,10 @@ function pngSize(file: string): number[] {
 
 export function exportIcons(tauri: string, out: string, sizes: readonly number[]): void {
   mkdirSync(out, { recursive: true });
-  for (const source of [SMALL, MASTER]) {
-    const fromSource = sizes.filter((size) => sourceOf(size) === source);
-    if (fromSource.length === 0) continue;
-    execFileSync(tauri, ["icon", source, "--png", fromSource.join(","), "--output", out], {
-      stdio: ["ignore", "ignore", "inherit"],
-    });
-  }
-  const stamp = Object.fromEntries(sizes.map((size) => [fileOf(size), digest(sourceOf(size))]));
+  execFileSync(tauri, ["icon", MASTER, "--png", sizes.join(","), "--output", out], {
+    stdio: ["ignore", "ignore", "inherit"],
+  });
+  const stamp = Object.fromEntries(sizes.map((size) => [fileOf(size), digest(MASTER)]));
   writeFileSync(join(out, STAMP), `${JSON.stringify(stamp, null, 2)}\n`);
 }
 
@@ -43,8 +36,7 @@ export function iconProblems(out: string, sizes: readonly number[]): string[] {
   return sizes.flatMap((size) => {
     const file = fileOf(size);
     if (!existsSync(join(out, file))) return [`${file} is missing`];
-    if (stamp[file] !== digest(sourceOf(size)))
-      return [`${file} was not exported from the current ${basename(sourceOf(size))}`];
+    if (stamp[file] !== digest(MASTER)) return [`${file} was not exported from the current icon.svg`];
     const [width, height] = pngSize(join(out, file));
     return width === size && height === size ? [] : [`${file} is ${width}x${height}`];
   });

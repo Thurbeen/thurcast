@@ -83,11 +83,20 @@ describe("the onboarding wizard in a browser", {
         assert.ok(
           (await browser.evaluate<boolean>(shown("Codex"))) && (await browser.evaluate<boolean>(shown("Not found"))),
         );
+        for (const scheme of ["dark", "light"]) {
+          await browser.send("Emulation.setEmulatedMedia", {
+            features: [{ name: "prefers-color-scheme", value: scheme }],
+          });
+          await browser.until(
+            `(() => { const logo = document.querySelector("#intro img"); return logo.currentSrc.endsWith("/mark-animated-${scheme}.svg") && logo.complete && logo.naturalWidth > 0; })()`,
+            `the mark for a ${scheme} ground`,
+          );
+        }
         assert.deepEqual(
           await browser.evaluate(
-            `(() => { const logo = document.querySelector("#intro img"); return [new URL(logo.src).pathname, logo.alt, logo.naturalWidth > 0, logo.width, logo.height]; })()`,
+            `(() => { const logo = document.querySelector("#intro img"); return [logo.alt, logo.width, logo.height]; })()`,
           ),
-          ["/icon-animated.svg", "", true, 96, 96],
+          ["", 96, 96],
         );
         assert.ok(await fitsTheWidth(), "the harness step fits the width");
         await snapshot(viewport, "1-harness");
