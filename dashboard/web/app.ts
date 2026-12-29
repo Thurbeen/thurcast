@@ -1614,6 +1614,8 @@ function patch(region: HTMLElement, html: string) {
   } else again.focus({ preventScroll: true });
 }
 
+window.addEventListener("focus", () => render());
+
 function refreshAgo() {
   for (const el of document.querySelectorAll("[data-ago]"))
     el.textContent = state.lastUpdate ? ago(state.lastUpdate) : "…";

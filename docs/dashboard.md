@@ -286,7 +286,7 @@ No step is required: assets can be created without an idea or a direction. Creat
 
 Settings has five pages: Style for the project, then GPU rental, Projects and storage, Access and limits, and Appearance for every project. The project's store and bulk folders are on Projects and storage.
 
-Appearance (`/settings/appearance`) makes the page light, dark, or as the system. The choice is a cookie of the browser named `scheme`, so it holds on another port too: the desktop app takes a new port at each start. `web/scheme.ts` reads it before the page is drawn.
+Appearance (`/settings/appearance`) makes the page light, dark, or as the system. The choice is a cookie of the browser named `scheme`, so it holds on another port too: the desktop app takes a new port at each start. `web/scheme.ts` reads it before the page is drawn. The desktop app's empty window follows the system, not the choice, until the page is drawn.
 
 Access and limits (`/settings/access`) shows who may act, whether renting is on and up to what ceiling, the agent cap, and the audit file with the rate limit. It changes nothing itself: renting is changed on GPU rental, the agent cap with `thurcast rental agent-cap USD`, and the rest in the config.
 

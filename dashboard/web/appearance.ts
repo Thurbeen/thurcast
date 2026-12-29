@@ -1,6 +1,6 @@
 const YEAR_IN_SECONDS = 31_536_000;
 const CHOICES = [
-  { value: "system", label: "As the system", note: "light or dark, and changes with it" },
+  { value: "system", label: "System", note: "light or dark, like this device" },
   { value: "dark", label: "Dark", note: "always" },
   { value: "light", label: "Light", note: "always" },
 ];
@@ -22,5 +22,5 @@ export function appearanceBody(): string {
   return `<section class="pf-page set-page" data-settings-page="appearance" aria-label="Appearance">
 <div class="set-head"><h2>Appearance</h2></div>
 <fieldset class="set-panel scheme-choice"><legend class="sr-only">Colours of the page</legend>${choices}</fieldset>
-<p class="dim">Kept in this browser, for every project. The ground of a picture and of a model stays the same grey.</p></section>`;
+<p class="dim">Kept in this browser, for every project. Pictures and models stay on the same grey.</p></section>`;
 }

@@ -81,7 +81,7 @@ describe("Settings in five pages, in a browser", {
     rmSync(root, { recursive: true, force: true });
   });
 
-  test("the settings menu lists four pages, each at its own address", async () => {
+  test("the settings menu lists five pages, each at its own address", async () => {
     await browser.open(`${base}/p/orchard/settings`, `document.querySelector('.settings-nav [aria-current="page"]')`);
     const shown = await browser.evaluate<{ labels: string[]; hrefs: string[]; current: string; path: string }>(`({
       labels: [...document.querySelectorAll('.settings-nav a')].map((a) => a.textContent.trim()),

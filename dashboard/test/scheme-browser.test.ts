@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { after, before, beforeEach, describe, test } from "node:test";
 import { makeWorld, tempDir } from "../../core/test/runner/support.ts";
@@ -102,6 +102,22 @@ describe("the page is light or dark as the person chose", {
       "document.querySelector('.welcome-logo').currentSrc.endsWith('/mark-animated-light.svg')",
       "the mark for a light ground",
     );
+  });
+
+  test("the browser runs the choice before it reads the styles", () => {
+    for (const page of ["index.html", "welcome.html"]) {
+      const html = readFileSync(join(import.meta.dirname, "..", "dist", page), "utf8");
+      const script = html.indexOf('<script src="/scheme.js"></script>');
+      assert.ok(script > 0 && script < html.indexOf('rel="stylesheet"'), page);
+    }
+  });
+
+  test("a choice made in another tab holds here when the person comes back", async () => {
+    await systemIs("dark");
+    await openChoice();
+    await browser.evaluate("(document.cookie = 'scheme=light; path=/', window.dispatchEvent(new Event('focus')))");
+    await isDrawn("light", "after the other tab");
+    assert.equal(await browser.evaluate("document.querySelector('.scheme-choice input:checked').value"), "light");
   });
 
   test("the keyboard chooses, and each choice is a touch target", async () => {
