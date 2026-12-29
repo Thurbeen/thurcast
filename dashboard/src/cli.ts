@@ -133,6 +133,7 @@ export const OPTIONS = {
   sheet: { type: "boolean" },
   again: { type: "boolean" },
   newest: { type: "boolean" },
+  undo: { type: "boolean" },
   "confirm-empty": { type: "boolean", default: false },
   json: { type: "boolean", default: false },
   text: { type: "boolean" },
@@ -142,7 +143,7 @@ export const OPTIONS = {
 const TAKEN_BY: Record<string, string[]> = {
   all: ["asset create-listed", "batch run", "approve"],
   family: ["asset dismiss"],
-  "dry-run": ["batch run", "asset regenerate", "approve"],
+  "dry-run": ["batch run", "asset regenerate", "approve", "store pin-versions"],
   hold: ["batch add", "final queue"],
   list: ["final queue"],
   asset: ["final queue"],
@@ -184,6 +185,7 @@ const TAKEN_BY: Record<string, string[]> = {
   sheet: ["asset compare"],
   again: ["asset stills", "batch run"],
   newest: ["asset current"],
+  undo: ["store pin-versions"],
 };
 
 type Values = ReturnType<typeof parseArgs<{ options: typeof OPTIONS; allowPositionals: true }>>["values"];

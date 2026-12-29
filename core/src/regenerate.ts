@@ -25,6 +25,7 @@ import type { Batch, Gate, QueueEntry } from "./runner/schema.ts";
 import { regenerateTitle, stepLabel } from "./runner/titles.ts";
 import { GATE_2_STAGE, seedsOf, TEXTURE_STAGE, WINNER_STAGE } from "./seeds.ts";
 import { changed, type Edit, type NewValue, type Params, seedsIn, type SettingChange } from "./setting-changes.ts";
+import { fixedNumbers } from "./version-numbers.ts";
 import { type AssetVersion, isRoundOf, lastOfEachStage, type VersionStep, versionsOf } from "./versions.ts";
 
 const ADDED_MODEL_TOOL = "added-model";
@@ -444,7 +445,7 @@ export function versionToStartFrom(store: string, asset: string, version: number
   assertRunnerStore(store);
   assertAssetName(asset);
   const reviewed = reviewedAsset(store, asset);
-  const versions = versionsOf(reviewed?.manifest);
+  const versions = versionsOf(reviewed?.manifest, fixedNumbers(store));
   const chosen =
     version === undefined ? versionToOpen(store, asset, versions) : versions.find(({ number }) => number === version);
   if (!reviewed || versions.length === 0) throw new Refusal(`${asset} has no version yet: nothing has run for it`);

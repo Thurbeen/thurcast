@@ -2,6 +2,7 @@ import { randomBytes } from "node:crypto";
 import { existsSync, mkdirSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { parseBatch, parseQueueEntry, parseStoreMarker, type Stop } from "../documents.ts";
+import { makeProjectId } from "../project-id.ts";
 import { readerThatChecksOnce, readJson } from "../store.ts";
 import { IN_PROCESS_STAGES } from "../stages/index.ts";
 import { isCarriedOver, markCarriedOver, waitsForCarryOver, withSavedSettings } from "./carry-over.ts";
@@ -46,6 +47,7 @@ export function initStore(store: string): "created" | "already there" {
       `${store} is not empty: the runner does not take over a store another program writes. Give it an empty folder.`,
     );
   writeJsonAtomic(join(store, MARKER), { version: 2, id: newStoreId() });
+  makeProjectId(store);
   return "created";
 }
 

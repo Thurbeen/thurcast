@@ -1,0 +1,46 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://thurcast.invalid/schemas/version-numbers.schema.json",
+  "type": "object",
+  "required": ["schema", "assets"],
+  "properties": {
+    "schema": {
+      "type": "integer",
+      "const": 1
+    },
+    "assets": {
+      "type": "object",
+      "patternProperties": {
+        "^[A-Za-z0-9][A-Za-z0-9._+-]*$": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "object",
+              "required": ["version"],
+              "properties": {
+                "version": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "description": "the version of the asset the step belongs to"
+                },
+                "from": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "description": "the version it started from; absent when the step has none"
+                }
+              },
+              "additionalProperties": false
+            },
+            "description": "steps by stage"
+          }
+        }
+      },
+      "additionalProperties": false,
+      "description": "assets by name, each with its rounds by name"
+    }
+  },
+  "additionalProperties": false,
+  "title": "Version numbers",
+  "description": "_pipeline/version-numbers.json: the version of each step whose round holds no version, fixed by thurcast store pin-versions; a step it does not hold gets its version from its inputs and its time"
+}

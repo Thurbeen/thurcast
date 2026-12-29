@@ -8,6 +8,7 @@ import { type DirectionShown, directionLine } from "../../core/src/references/di
 import { type Linked, linkedLine } from "../../core/src/references/links.ts";
 import { type RentalInstance, type RentalsReport, rentalsReport } from "../../core/src/rentals-report.ts";
 import { reportLines, type VerifyReport, verifyStore } from "../../core/src/verify.ts";
+import { type Pinned, pinVersions, type Unpinned, unpinVersions } from "../../core/src/pin-versions.ts";
 import { type Watched, watchdog, watchdogLines } from "../../core/src/watchdog.ts";
 import type { Command } from "./cli.ts";
 import { wrongUsage } from "./input.ts";
@@ -73,6 +74,29 @@ function spendLines({
 }
 
 type LocatedReport = Omit<FinalReport, "images"> & { images: (FinalReport["images"][number] & { picture: string })[] };
+
+type PinAnswer = (Pinned & { undo: string }) | Unpinned;
+
+const counted = ({ steps, assets }: { steps: number; assets: number }) =>
+  `${steps} ${steps === 1 ? "step" : "steps"} of ${assets} ${assets === 1 ? "asset" : "assets"}`;
+
+function pinLines(answer: PinAnswer): string[] {
+  if ("removed" in answer)
+    return [
+      answer.removed.steps
+        ? `the fixed version numbers of ${counted(answer.removed)} are removed; the project id stays`
+        : "no version number was fixed; the project id stays",
+    ];
+  const { dry_run: isDryRun, fixed, makes_project_id: makesProjectId, undo } = answer;
+  const would = isDryRun ? "would be" : "is";
+  const numbers = fixed.steps
+    ? [
+        `the version number of ${counted(fixed)} ${would} fixed`,
+        ...(isDryRun ? ["nothing is written"] : [`to undo it: ${undo}`]),
+      ]
+    : ["every version number is already fixed"];
+  return [...numbers, ...(makesProjectId ? [`a project id ${would} made`] : [])];
+}
 
 export const CORE_COMMANDS: Record<string, Command> = {
   "final queue": {
@@ -158,5 +182,17 @@ export const CORE_COMMANDS: Record<string, Command> = {
     run: ({ scope }) => verifyStore(storeOf(scope())),
     line: (report: VerifyReport) => reportLines(report).join("\n"),
     failed: (report: VerifyReport) => !report.ok,
+  },
+  "store pin-versions": {
+    usage: "store pin-versions",
+    help: "write down the version number of every step made before versions were recorded, as it is shown now, so that running an old step again moves no number; it also makes the project id when there is none, and changes no manifest. --dry-run counts them and writes nothing; --undo removes the written numbers and keeps the project id. Refused while a run works",
+    run: async ({ values, scope }): Promise<PinAnswer> => {
+      if (values.undo && values["dry-run"]) return wrongUsage("give --dry-run or --undo, not both");
+      const store = storeOf(scope());
+      if (values.undo) return unpinVersions(store);
+      const pinned = await pinVersions(store, values["dry-run"] ?? false);
+      return { ...pinned, undo: commandIn(scope(), "store pin-versions --undo") };
+    },
+    line: (answer: PinAnswer) => pinLines(answer).join("\n"),
   },
 };

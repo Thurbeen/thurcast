@@ -20,6 +20,7 @@ import {
 } from "../../core/src/version-line.ts";
 import type { Scope } from "./api.ts";
 import { hasManifest, refusedInWords } from "./asset-versions.ts";
+import { fixedNumbers } from "../../core/src/version-numbers.ts";
 import { versionsOf } from "../../core/src/versions.ts";
 import type { Config } from "./config.ts";
 import { Refused } from "./review.ts";
@@ -94,13 +95,14 @@ function readLine(scope: Scope, asset: string): { line: VersionLine; placing: Pl
   const { decisions } = applyReviews(store, new Map([[asset, manifest]]), reviews, asRecorded);
   const undecided = undecidedSteps(store, manifest, decisions, entries);
   const kept = keptVersion(store, asset);
-  const asked = whatReviewAsks(asset, versionsOf(manifest), undecided, kept?.version);
+  const numbers = fixedNumbers(store);
+  const asked = whatReviewAsks(asset, versionsOf(manifest, numbers), undecided, kept?.version);
   const shown = { ...withQueuedWork(store, manifest, decisions, entries), id: asset };
-  const line = versionLine(shown, reviews, asked, kept);
+  const line = versionLine(shown, numbers, reviews, asked, kept);
   const placing = {
     config: scope.config,
     previewOf: previewsOf(scope.config, stored, entries),
-    clipsOf: clipReader(store, asset, versionsOf(shown)),
+    clipsOf: clipReader(store, asset, versionsOf(shown, numbers)),
   };
   return { line, placing };
 }

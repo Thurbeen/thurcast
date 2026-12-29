@@ -15,6 +15,7 @@ import { mediaOf, type StepFile } from "../../core/src/steps.ts";
 import type { Difference } from "../../core/src/setting-differences.ts";
 import { changedSettings, sameFilesBetween, settingsOf } from "../../core/src/version-changes.ts";
 import { previewOfVersion } from "../../core/src/version-line.ts";
+import { fixedNumbers } from "../../core/src/version-numbers.ts";
 import {
   type AssetVersion,
   lastOfEachStage,
@@ -204,7 +205,7 @@ function readVersions(scope: Scope, asset: string): { reading: Reading; versions
   if (!hasManifest(store, asset) && !reportOf(scope.config).assets.some(({ id }) => id === asset))
     throw new Refused(404, `no asset ${asset} in this project: ${commandIn(scope, "run list")} shows every asset`);
   try {
-    const versions = versionsOf(reviewedManifest(store, asset));
+    const versions = versionsOf(reviewedManifest(store, asset), fixedNumbers(store));
     const entries = readQueue(store);
     const labels = batchLabels(entries);
     const labelOf = (stage: string, batch: string) =>

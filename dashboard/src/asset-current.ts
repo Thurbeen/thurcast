@@ -14,6 +14,7 @@ import { Refusal } from "../../core/src/runner/queue.ts";
 import { versionLine, type VersionState } from "../../core/src/version-line.ts";
 import type { Input, Scope } from "./api.ts";
 import { assetLine } from "./asset-line.ts";
+import { fixedNumbers } from "../../core/src/version-numbers.ts";
 import { versionNumber } from "./asset-versions.ts";
 import type { Command } from "./cli.ts";
 import { wrongUsage } from "./input.ts";
@@ -136,7 +137,9 @@ export const currentOnThePage = byAPerson("asset-current", async (scope, _who, b
 export function currentBeside({ config }: Scope, asset: string): { current_version: number | null } {
   const manifest = loadManifest(config.store, asset);
   return {
-    current_version: manifest ? versionLine(manifest, [], undefined, keptVersion(config.store, asset)).current : null,
+    current_version: manifest
+      ? versionLine(manifest, fixedNumbers(config.store), [], undefined, keptVersion(config.store, asset)).current
+      : null,
   };
 }
 

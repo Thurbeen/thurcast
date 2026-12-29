@@ -66,6 +66,7 @@ Every command line call counts as an agent's, as a call from outside the dashboa
 | `thurcast rental spend` | What rented machines cost against the ceiling, per account and per machine, and the machines with no deletion on record. |
 | `thurcast rental watchdog` | Deletes the rented machines of this store that outlived their batch. It exits 1 when the provider could not be asked. |
 | `thurcast store verify` | Whether every file a manifest names still has its hash. |
+| `thurcast store pin-versions [--dry-run]` | How many version numbers of old steps it [fixed](pipeline.md#fixed-version-numbers), and the command that undoes it. |
 
 ### Pictures in a chat
 
