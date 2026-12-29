@@ -1,3 +1,4 @@
+import { queuedAfter } from "./recorded-not-queued.ts";
 import { texturedTry } from "./textured-try.ts";
 import { readFileSync } from "node:fs";
 import { parseBatch, type Review } from "./documents.ts";
@@ -154,6 +155,8 @@ export function approveWinner(
     new Date(),
     { choosesOne: true, beforeWriting, after },
   );
-  writeEntry(store, queued);
+  queuedAfter({ what: `the choice of try ${winner} of ${asset}`, repeat: "Choose it again" }, () =>
+    writeEntry(store, queued),
+  );
   return { review, queued, winner, ...forecast };
 }

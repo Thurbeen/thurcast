@@ -1,3 +1,4 @@
+import { queuedAfter } from "./recorded-not-queued.ts";
 import { parseBatch, type Review } from "./documents.ts";
 import { own } from "./runner/files.ts";
 import { fileWithinRound, loadManifest } from "./runner/plan.ts";
@@ -103,12 +104,15 @@ export function approveGate2(
     new Date(),
     { choosesOne: true, beforeWriting, after },
   );
-  if (!earlier) return { review, queued: addToQueue(store, batch, "batch B"), ...forecast };
-  const queued: QueueEntry = {
-    ...(earlier.state === "stopped" ? earlier : { version: 2, state: "queued" }),
-    added_at: new Date().toISOString(),
-    batch,
-  };
-  writeEntry(store, queued);
+  const queued = queuedAfter({ what: `the choice of seed ${seed} of ${asset}`, repeat: "Choose it again" }, () => {
+    if (!earlier) return addToQueue(store, batch, "batch B");
+    const entry: QueueEntry = {
+      ...(earlier.state === "stopped" ? earlier : { version: 2, state: "queued" }),
+      added_at: new Date().toISOString(),
+      batch,
+    };
+    writeEntry(store, entry);
+    return entry;
+  });
   return { review, queued, ...forecast };
 }

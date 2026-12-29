@@ -648,6 +648,7 @@ type NotRecorded = Pick<InboxItem, "asset" | "round" | "stage"> &
   Partial<Pick<DecidedSince, "last">> & {
     error: string;
     code?: string;
+    recorded?: true;
     unanswered?: true;
   };
 
@@ -3782,10 +3783,26 @@ function askAboutDecidedSince(held: Held, since: (NotRecorded & DecidedSince)[])
 
 const wasDecidedSince = (image: NotRecorded): image is NotRecorded & DecidedSince => isDecidedSince(image);
 
+function offerToChooseAgain(held: Held, { error, ...image }: NotRecorded) {
+  const images = held.images.filter(({ item }) => tileKey(item) === tileKey(image));
+  const close = { label: "Close", icon: "close" as const, run: () => message.remove() };
+  const message = offerAgain(error, "Choose it again", close, async () => {
+    const [refused] = await sendHeld({ ...held, click: newClick(), images });
+    message.remove();
+    if (!refused) toast(`The next step of ${image.asset} is queued`);
+    else if (wasDecidedSince(refused)) toastUntilClosed(refused.error);
+    else offerToChooseAgain(held, refused);
+    await refreshReview().catch(() => undefined);
+    render();
+  });
+}
+
 async function write(held: Held) {
   state.writing.add(held);
   const unconfirmed = rememberUnconfirmed(held);
-  const answered = await sendHeld(held);
+  const answers = await sendHeld(held);
+  for (const answer of answers.filter(({ recorded }) => recorded)) offerToChooseAgain(held, answer);
+  const answered = answers.filter(({ recorded }) => !recorded);
   const refused = new Set(answered.map(tileKey));
   const recorded = held.images.filter(({ item }) => !refused.has(tileKey(item)));
   leaveInbox(recorded.map(({ item }) => item));
@@ -7301,14 +7318,11 @@ function closePickOffer(asset: string) {
   pickOffers.delete(asset);
 }
 
-function offerToPickAgain(pick: { asset: string; design: string }, why: string, again: () => Promise<void>) {
-  const { asset, design } = pick;
-  closePickOffer(asset);
-  const close = { label: "Close", icon: "close" as const, run: () => closePickOffer(asset) };
+function offerAgain(why: string, label: string, close: ToastAction, again: () => Promise<void>): HTMLElement {
   const message = toast(why, "error", close, Number.POSITIVE_INFINITY);
   const button = document.createElement("button");
   button.className = "btn ghost";
-  button.innerHTML = `${icon("send", "sm")} Pick it again`;
+  button.innerHTML = `${icon("send", "sm")} ${esc(label)}`;
   button.onmousedown = keepTheMessageInPlace;
   button.onclick = async () => {
     button.disabled = true;
@@ -7316,7 +7330,14 @@ function offerToPickAgain(pick: { asset: string; design: string }, why: string, 
     button.disabled = false;
   };
   message.querySelector("button")?.before(button);
-  pickOffers.set(asset, { design, message });
+  return message;
+}
+
+function offerToPickAgain(pick: { asset: string; design: string }, why: string, again: () => Promise<void>) {
+  const { asset, design } = pick;
+  closePickOffer(asset);
+  const close = { label: "Close", icon: "close" as const, run: () => closePickOffer(asset) };
+  pickOffers.set(asset, { design, message: offerAgain(why, "Pick it again", close, again) });
 }
 
 function followedByAPick(clicked: HTMLElement | undefined): After | undefined {
