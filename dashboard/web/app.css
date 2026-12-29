@@ -3389,7 +3389,7 @@ div.stage-col {
 }
 .welcome-logo {
   display: block;
-  margin-bottom: 16px;
+  margin: 0 0 16px -9px;
 }
 .welcome-intro h1 {
   margin: 0 0 8px;

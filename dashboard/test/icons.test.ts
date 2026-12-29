@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { ICON_SIZES, iconProblems, MASTER, SMALL } from "../../brand/icons.ts";
+import { ICON_SIZES, iconProblems, MASTER } from "../../brand/icons.ts";
 import { webManifest } from "../src/server.ts";
 
 const DASHBOARD = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -29,8 +29,20 @@ test("the web app manifest takes its name from the dashboard title and its colou
   );
 });
 
-test("the build exported every dashboard icon from the current masters, and copied both SVGs", () => {
+test("the build exported every dashboard icon from the family's plated icon", () => {
+  assert.equal(MASTER, join(DASHBOARD, "..", "brand", "family", "icon.svg"));
   assert.deepEqual(iconProblems(DIST, ICON_SIZES.dashboard), []);
   assert.equal(readFileSync(join(DIST, "icon.svg"), "utf8"), readFileSync(MASTER, "utf8"));
-  assert.equal(readFileSync(join(DIST, "icon-small.svg"), "utf8"), readFileSync(SMALL, "utf8"));
+});
+
+test("the build copies the moving mark for a light and a dark ground", () => {
+  for (const name of ["mark-animated-dark.svg", "mark-animated-light.svg"])
+    assert.equal(
+      readFileSync(join(DIST, name), "utf8"),
+      readFileSync(join(DASHBOARD, "..", "brand", "family", name), "utf8"),
+    );
+});
+
+test("the family's logo is the only one in the repository", () => {
+  assert.deepEqual(readdirSync(join(DASHBOARD, "..", "brand")).sort(), ["family", "icons.ts"]);
 });
