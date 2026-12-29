@@ -1,6 +1,6 @@
 import type { Manifest, StageRecord } from "./documents.ts";
 import { type GateOf, isSameStep, pictureOf, type StepOfRound } from "./two-decisions.ts";
-import { type PlacedStep, placedSteps, versionsOf } from "./versions.ts";
+import { type FixedNumbers, type PlacedStep, placedSteps, versionsOf } from "./versions.ts";
 
 const MADE_FROM = "made_from_picture";
 
@@ -14,8 +14,8 @@ export function recordedSource({ metrics }: Pick<StageRecord, "metrics">): StepO
   return typeof round === "string" && typeof stage === "string" ? { round, stage } : undefined;
 }
 
-function usedBy(manifest: Manifest, model: StepOfRound): PlacedStep[] {
-  const first = placedSteps(manifest).filter(isSameStep(model));
+function usedBy(manifest: Manifest, numbers: FixedNumbers, model: StepOfRound): PlacedStep[] {
+  const first = placedSteps(manifest, numbers).filter(isSameStep(model));
   const reached = new Set(first);
   for (const step of reached) for (const producer of step.producers) reached.add(producer as PlacedStep);
   return [...reached].filter((step) => !first.includes(step));
@@ -23,15 +23,16 @@ function usedBy(manifest: Manifest, model: StepOfRound): PlacedStep[] {
 
 export function sourcePicture(
   manifest: Manifest,
+  numbers: FixedNumbers,
   model: StepOfRound,
   gateOf: GateOf,
   named?: StepOfRound,
 ): StepOfRound | undefined {
   const isTheModel = isSameStep(model);
-  const versions = versionsOf(manifest);
+  const versions = versionsOf(manifest, numbers);
   const version = versions.find(({ steps }) => steps.some((step) => !step.kept && isTheModel(step)));
   if (!version) return named;
-  const used = usedBy(manifest, model);
+  const used = usedBy(manifest, numbers, model);
   const usedSteps = versions
     .flatMap(({ steps }) => steps.filter(({ kept }) => !kept))
     .filter((step) => used.some(isSameStep(step)));

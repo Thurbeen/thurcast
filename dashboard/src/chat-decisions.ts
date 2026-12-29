@@ -13,6 +13,7 @@ import {
 import { NAME } from "../../core/src/compat.ts";
 import { outputsAsShown } from "../../core/src/as-shown.ts";
 import { OWNER } from "../../core/src/decided-by.ts";
+import type { After } from "../../core/src/decided-since.ts";
 import { designFile } from "../../core/src/designs.ts";
 import { shortHashes } from "../../core/src/seen.ts";
 import { type Caller, decidedByThePerson, decidedInTheChat, type Said, saidByThePerson } from "../../core/src/said.ts";
@@ -32,12 +33,15 @@ const isTypedByAPerson = () => Boolean(process.stdin.isTTY && process.stdout.isT
 
 type Decided = { asset: string; round: string; stage: string; design?: number; isOwnChoice?: boolean };
 
-export function asShown(call: Call, { design, isOwnChoice = false, ...step }: Decided): { seen?: string[] } {
+export function asShown(
+  call: Call,
+  { design, isOwnChoice = false, ...step }: Decided,
+): { seen?: string[]; after?: After } {
   const isRequired = !isOwnChoice && (isNamedBy(call) || !isTypedByAPerson());
   const shown = outputsAsShown(storeOf(call.scope()), { ...step, seen: call.values.seen, isRequired });
   if (!shown) return {};
-  const decided = Object.entries(shown).filter(([path]) => !design || path.endsWith(`/${designFile(design)}`));
-  return { seen: shortHashes(decided.map(([, sha256]) => sha256)) };
+  const decided = Object.entries(shown.outputs).filter(([path]) => !design || path.endsWith(`/${designFile(design)}`));
+  return { seen: shortHashes(decided.map(([, sha256]) => sha256)), after: shown.after };
 }
 
 const callerOf = ({ values: { session, words }, scope }: Call): Caller => {

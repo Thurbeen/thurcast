@@ -1,0 +1,20 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://thurcast.invalid/schemas/project-id.schema.json",
+  "type": "object",
+  "required": ["schema", "id"],
+  "properties": {
+    "schema": {
+      "type": "integer",
+      "const": 1
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{32}$",
+      "description": "random, made once and never replaced; a moved or copied project keeps it"
+    }
+  },
+  "additionalProperties": false,
+  "title": "Project id",
+  "description": "_pipeline/project-id.json: the id that names this project outside its store; it is not the id in _pipeline/store.json, which names rented machines"
+}

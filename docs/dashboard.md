@@ -375,6 +375,28 @@ The latest entry for an asset and round decides. A comment is written first with
 
 The page sends each decision with an id made at the click, in the `Decision-Id` header. A repeat of that id gets the first answer and records nothing. Two clicks are two decisions, also with the same words.
 
+### A decision made elsewhere since the page was opened
+
+A decision names the one it follows, so a page opened before another decision cannot overrule it by accident:
+
+```text
+page A: opened, no decision yet ──────────────► redo, after: null ──► 409, last: approved at 14:02
+page B: opened, no decision yet ──► approve ──► 200                      │
+                                                                         ▼
+                                          "Ask for a redo anyway": redo, after: 14:02 ──► 200
+```
+
+The page then shows the other decision, keeps your note, and offers to record yours anyway or to keep the other one. In a selection, the other images are recorded and only these ask.
+
+| Request | Field | Value |
+| --- | --- | --- |
+| `POST /api/stage-reviews`, `POST /api/decisions`, `POST /api/designs/pick` | `after` | the `at` of the last standing decision that was shown, or `null` for none |
+| `POST /api/stage-reviews/bulk` | `after` in each group | the same, by asset |
+| `POST /api/asset-current` | `after` | the `kept_at` of the kept version that was shown, or `null` when the newest was followed |
+| `POST /api/references/edit` | `was` | the shown value of each edited field |
+
+The refusal is a 409 with `error`, `code: "decided-since"` and `last`: `decision`, `by`, `at` and `comment` of the last decision, with its `round` for a pick, or `null` when it was withdrawn or the newest version is followed again. For an idea, `last` holds the present values of the fields in `was`. A bulk decision answers 200 and puts `code` and `last` on the image under `failed`. Nothing is written for a refused decision. The same approval, QA pass or pick made twice is recorded once and is no conflict; a second redo is a new decision. A pick is one choice for the asset, so its `after` is the last decision on any round of previews. A request without `after` or `was` is not checked for this. `GET /api/inbox` gives `after` on each waiting and decided image, and `GET /api/steps` on each round of previews. The older decisions file keeps its times in whole seconds: two decisions on one image in the same second look the same.
+
 A decision with no answer after 30 seconds, or whose connection broke, may be recorded or not. The page then says so in a message that names the image, and beside the image on its own page, in its row of the decided list or above its designs. When another program is recording a decision, the page says so at once: yours is not recorded yet. **Try again** sends the same decision with the same id, so it is recorded once. An answer that comes late still counts. When the connection breaks on a decision of the review queue, the page first reads the queue again: an image that still waits there comes back to be decided, and the message appears only if that read fails too.
 
 Two equal redos of a stage that both wait give one job. A redo asked after the first has run gives a new one.

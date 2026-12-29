@@ -1,3 +1,4 @@
+import { NO_FIXED_NUMBERS } from "../src/versions.ts";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { describe, test } from "node:test";
@@ -214,7 +215,7 @@ describe("in the line of versions", () => {
         ]),
       ),
     };
-    return versionLine(manifest, []);
+    return versionLine(manifest, NO_FIXED_NUMBERS, []);
   };
   const changedIn = (...rounds: Record<string, Step>[]) => lineOf(rounds).versions.at(-1)?.changed;
 

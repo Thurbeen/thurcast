@@ -37,7 +37,8 @@ import {
 } from "./review-asks.ts";
 import { isAPlainPicture } from "./two-decisions.ts";
 import { whyNotToJudge } from "./files-as-made.ts";
-import { type AssetVersion, versionsOf } from "./versions.ts";
+import { fixedNumbers } from "./version-numbers.ts";
+import { type AssetVersion, type FixedNumbers, versionsOf } from "./versions.ts";
 import { own } from "./runner/files.ts";
 import { jobsToSendWith } from "./runner/runner.ts";
 import { holdsAGoodResult, jobsSentTogether } from "./runner/transport.ts";
@@ -588,10 +589,11 @@ function markWhatReviewAsks(
   store: string,
   { id, runs }: AssetSteps,
   manifest: Manifest,
+  numbers: FixedNumbers,
   undecided: UndecidedSteps,
   kept: number | undefined,
 ) {
-  const versions = versionsOf(manifest);
+  const versions = versionsOf(manifest, numbers);
   const { asks, asksNothing } = whatReviewAsks(id, versions, undecided, kept);
   for (const waiting of undecided.waiting) {
     const isIt = isSameStep(waiting);
@@ -665,6 +667,7 @@ function readSteps(
   const refusals = new Map(entries.map((entry) => [entry, entryProblems(store, entry.batch).join("; ")]));
   const readable = entries.filter((entry) => !entryProblems(store, entry.batch, { rentalGate: false }).length);
   const manifests = loadManifests(store, readable);
+  const numbers = fixedNumbers(store);
   const reviews = readReviews(store);
   const { decisions } = applyReviews(store, manifests, reviews);
   const allPlans = new Map(readable.map((entry) => [entry, planBatch(store, entry.batch, manifests, decisions)]));
@@ -763,10 +766,11 @@ function readSteps(
         store,
         asset,
         manifest,
+        numbers,
         undecidedIn(store, manifest, planned, decisions),
         keptVersion(store, asset.id)?.version,
       );
-      sayWhatOnlyItsChecksDecided(asset, modelsOnlyChecked(manifest, planned));
+      sayWhatOnlyItsChecksDecided(asset, modelsOnlyChecked(manifest, numbers, planned));
     }
     const previews = previewRoundsOf(asset.id, manifest);
     if (previews.length) asset.previews = previews;
@@ -791,7 +795,7 @@ function readSteps(
       const manifest = manifests.get(asset);
       if (!manifest) return NO_PICTURES;
       try {
-        return picturesOfAsset(manifest, gateOf, keptVersion(store, asset)?.version);
+        return picturesOfAsset(manifest, numbers, gateOf, keptVersion(store, asset)?.version);
       } catch {
         return NO_PICTURES;
       }

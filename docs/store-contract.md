@@ -40,6 +40,8 @@ A file is `unreadable` when it is not a regular file, cannot be opened, or a lin
 | `regenerate-requests` | `_pipeline/regenerate-requests.json`: what a person asked to [regenerate](regenerate.md) | the dashboard and the command line |
 | `current` | `_pipeline/current.json`: the version a person keeps as the [current one](pipeline.md#the-current-version) of an asset | the dashboard and the command line |
 | `attached` | `_pipeline/attached.json`: the [results made under another asset name](pipeline.md#attached-results) that an asset shows, each with its reason | the dashboard and the command line |
+| `version-numbers` | `_pipeline/version-numbers.json`: the [fixed version number](pipeline.md#fixed-version-numbers) of each step whose round holds no `version` | `thurcast store pin-versions`; the runner, for a step that joins such a round later |
+| `project-id` | `_pipeline/project-id.json`: the id that names the project outside its store, 32 random hex characters. It is made once and never replaced, and a moved or copied project keeps it | `init`, or `thurcast store pin-versions` in an older store |
 | `palette-proposals` | `_pipeline/palette-proposals.json` | the review dashboard |
 | `batch-manifest` | `_pipeline/manifests/<name>.json` | the store's own scripts |
 | `manifest` | `<asset>/manifest.json`, version 2 | the [runner](runner.md) |
@@ -56,7 +58,7 @@ A file is `unreadable` when it is not a regular file, cannot be opened, or a lin
 | `klein-params` | the params of an [image worker](image-worker.md) job | the core |
 | `batch`, `queue-entry` | a batch, and `_pipeline/queue/<name>.json` | whoever queues a batch; the runner |
 | `event` | an `thurcast.*` event | the runner; the dashboard and the command line for `thurcast.asset.current` |
-| `store` | `_pipeline/store.json`, the mark of a store the runner may write | `init` |
+| `store` | `_pipeline/store.json`, the mark of a store the runner may write. Its `id` only names rented machines | `init` |
 | `common` | the definitions the others share through `$ref` | |
 
 The version 1 writers are outside this repository: a production store is driven by scripts in its own `_pipeline/` folder. The version 1 schemas require the fields those scripts always write and allow others. The version 2 schemas are closed: an unknown field is an error. Neither layout is the `asset.json` work folder that `uv run thurcast` writes.
@@ -92,6 +94,8 @@ Two optional fields hold the names a person reads; a document without them stays
 | --- | --- |
 | `rounds.<round>.version` in a manifest | the [version of the asset](pipeline.md#versions-of-an-asset) the round belongs to, a whole number from 1. The runner writes it when it creates the round |
 | `title` in a batch | what a person reads instead of the batch's name, set with `thurcast batch add FILE --title TEXT`. It is no part of a job key and names no file |
+
+A round without `version` can hold steps of two versions, so their numbers are kept one per step, outside the manifest, in `_pipeline/version-numbers.json`: `assets.<asset>.<round>.<stage>` holds the `version` and, when the step has one, the version it started `from`. An earlier version of thurcast ignores this file and the project id.
 
 An earlier version of thurcast refuses a manifest or a queue entry that holds one of them, since both schemas are closed.
 

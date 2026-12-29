@@ -6,6 +6,7 @@ import { readRegistry } from "./adapters.ts";
 import { type AskedOfAPerson, askedOfAPerson } from "./asked-steps.ts";
 import { cacheRoot } from "./compat.ts";
 import type { PictureDecidedToo } from "./review-asks.ts";
+import { type LastDecisions, lastDecisionsIn } from "./decided-since.ts";
 import { own, writeJsonAtomic } from "./runner/files.ts";
 import { loadManifest } from "./runner/plan.ts";
 import {
@@ -28,6 +29,7 @@ import type { Review } from "./documents.ts";
 import type { ReviewNote } from "./schema/review-notes.ts";
 import { type Outputs, seenValue } from "./seen.ts";
 import { readJson } from "./store.ts";
+import { fixedNumbers } from "./version-numbers.ts";
 import { versionsOf } from "./versions.ts";
 
 export type Selection = { assets: string[]; what?: "picture" | "model" };
@@ -84,7 +86,11 @@ type Waiting = { toApprove: ToApprove[]; toChoose: ToApprove[]; unreadable: Left
 
 type Asked = Omit<ToApprove, "picture" | "settles"> & { picture?: PictureDecidedToo; settles?: PictureDecidedToo[] };
 
-const askedNow = (store: string, { assets, what }: Selection): Asked[] =>
+const askedNow = (
+  store: string,
+  { assets, what }: Selection,
+  lastDecision: LastDecisions = lastDecisionsIn(store),
+): Asked[] =>
   askedOfAPerson(store, assets.length === 0 ? undefined : assets)
     .map(
       ({ asset, round, stage, version, group, record, picture, settles }): Asked => ({
@@ -94,7 +100,7 @@ const askedNow = (store: string, { assets, what }: Selection): Asked[] =>
         version,
         what: group === "3d" ? "model" : "picture",
         outputs: { ...record.outputs },
-        seen: seenValue(record.outputs),
+        seen: seenValue(record.outputs, lastDecision({ asset, round, stage })),
         ...(picture ? { picture } : {}),
         ...(settles ? { settles } : {}),
       }),
@@ -103,7 +109,7 @@ const askedNow = (store: string, { assets, what }: Selection): Asked[] =>
       (item) => (assets.length === 0 || assets.includes(item.asset)) && (what === undefined || item.what === what),
     );
 
-function waitingIn(store: string, asked: Asked[], tell: Progress): Waiting {
+function waitingIn(store: string, asked: Asked[], tell: Progress, lastDecision: LastDecisions): Waiting {
   const waiting = asked.map(({ picture, settles, ...item }, index) => {
     const reason = whyNotToJudge(store, item);
     const shown: ToApprove = {
@@ -119,7 +125,7 @@ function waitingIn(store: string, asked: Asked[], tell: Progress): Waiting {
     toApprove: readable.filter((item) => !needsAPick(item)),
     toChoose: readable
       .filter(needsAPick)
-      .map((item) => ({ ...item, seen: seenValue(hashesOnDisk(store, item) ?? item.outputs) })),
+      .map((item) => ({ ...item, seen: seenValue(hashesOnDisk(store, item) ?? item.outputs, lastDecision(item)) })),
     unreadable: waiting.flatMap(({ item: { asset }, reason }) => (reason === undefined ? [] : [{ asset, reason }])),
   };
 }
@@ -139,7 +145,9 @@ function keep(list: KeptList): string {
 
 export function listToApprove(store: string, asked: Selection, tell: Progress): ApproveList {
   const selection = sameSelection(asked);
-  const { toApprove: approves, toChoose, unreadable } = waitingIn(store, askedNow(store, selection), tell);
+  const lastDecision = lastDecisionsIn(store);
+  const nowAsked = askedNow(store, selection, lastDecision);
+  const { toApprove: approves, toChoose, unreadable } = waitingIn(store, nowAsked, tell, lastDecision);
   const found = [...approves, ...toChoose, ...unreadable];
   const nothing = selection.assets.filter((asset) => !found.some((item) => item.asset === asset));
   if (nothing.length) throw new Refusal(`${nothing.join(", ")} has nothing that waits for a decision`);
@@ -185,9 +193,10 @@ export type Approved = {
 
 export function approveListed(store: string, asked: Selection, listed: string, said: Said, tell: Progress): Approved {
   const list = keptList(store, listed, asked);
-  const before = askedNow(store, list.selection);
+  const lastDecision = lastDecisionsIn(store);
+  const before = askedNow(store, list.selection, lastDecision);
   const itsAssets = { ...list.selection, assets: list.approves.map(({ asset }) => asset) };
-  const checked = waitingIn(store, before, tell);
+  const checked = waitingIn(store, before, tell, lastDecision);
   const done = recordUnlessMoved(
     store,
     () => {
@@ -264,7 +273,7 @@ function recordTheList(
 function madeFrom(store: string, { asset, round, stage, outputs, at }: NotedReview): string | undefined {
   const files = new Set(Object.values(outputs));
   const isLater = (started: string | undefined) => started === undefined || Date.parse(started) >= Date.parse(at);
-  for (const { number, steps } of versionsOf(loadManifest(store, asset)))
+  for (const { number, steps } of versionsOf(loadManifest(store, asset), fixedNumbers(store)))
     for (const step of steps) {
       const isTheResult = step.round === round && step.stage === stage;
       const usesIt = Object.values(step.record.inputs).some((sha256) => files.has(sha256));

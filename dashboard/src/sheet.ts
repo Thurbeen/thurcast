@@ -9,6 +9,7 @@ import { drawSheet, MOST_COLUMNS, type SheetGroup, sheetSize } from "../../core/
 import { writeFileAtomic } from "../../core/src/runner/files.ts";
 import { loadManifest } from "../../core/src/runner/plan.ts";
 import { Refusal } from "../../core/src/runner/queue.ts";
+import { lastDecisionsIn } from "../../core/src/decided-since.ts";
 import { hashesOnDisk } from "../../core/src/files-as-made.ts";
 import { type Outputs, seenValue } from "../../core/src/seen.ts";
 import { type AssetSteps, mediaOf, type PreviewRound, type StepFile } from "../../core/src/steps.ts";
@@ -67,11 +68,13 @@ function nextCommand(config: Config, asset: AssetSteps, isWanted: (stage: string
 
 type StepMade = Omit<StepShown, "seen"> & { outputs: Outputs };
 
-const valuesOf = (config: Config, steps: Iterable<StepMade>): StepShown[] =>
-  [...steps].flatMap(({ outputs, ...step }) => {
+function valuesOf(config: Config, steps: Iterable<StepMade>): StepShown[] {
+  const lastDecision = lastDecisionsIn(config.store);
+  return [...steps].flatMap(({ outputs, ...step }) => {
     const onDisk = hashesOnDisk(config.store, { ...step, outputs });
-    return onDisk ? [{ ...step, seen: seenValue(onDisk) }] : [];
+    return onDisk ? [{ ...step, seen: seenValue(onDisk, lastDecision(step)) }] : [];
   });
+}
 
 function stepsToDecide(config: Config, asset: string): StepShown[] {
   const newest = new Map<string, StepMade>();

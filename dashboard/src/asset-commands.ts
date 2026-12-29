@@ -11,6 +11,7 @@ import { sha256Of } from "../../core/src/references/library.ts";
 import { loadManifest } from "../../core/src/runner/plan.ts";
 import { coveringVersion } from "../../core/src/two-decisions.ts";
 import { versionsOf } from "../../core/src/versions.ts";
+import { fixedNumbers } from "../../core/src/version-numbers.ts";
 import { ADDED_MODEL_STAGE, isResultType, RESULT_TYPES, type ResultType } from "../../core/src/result-type.ts";
 import { isHeld, runnerLockName } from "../../core/src/runner/lock.ts";
 import { agentNamed, COMMAND_LINE_AGENT } from "../../core/src/run-starter.ts";
@@ -203,7 +204,8 @@ function pictureThatStillAsks(store: string, asset: string, round: string): Stil
   return {
     still_asks: `${picture.round}/${picture.stage}`,
     approving_settles_it:
-      manifest !== undefined && coveringVersion(versionsOf(manifest), [model], picture) !== undefined,
+      manifest !== undefined &&
+      coveringVersion(versionsOf(manifest, fixedNumbers(store)), [model], picture) !== undefined,
   };
 }
 

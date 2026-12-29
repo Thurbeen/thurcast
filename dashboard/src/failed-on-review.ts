@@ -7,6 +7,7 @@ import { keepingHashesOfUnchangedFiles } from "../../core/src/runner/file-hash.t
 import { applyReviews, loadManifest, readReviews, withItsOwnRecords } from "../../core/src/runner/plan.ts";
 import { readQueue } from "../../core/src/runner/queue.ts";
 import { willMakeAModel } from "../../core/src/two-decisions.ts";
+import { fixedNumbers } from "../../core/src/version-numbers.ts";
 import { type AssetVersion, versionsOf } from "../../core/src/versions.ts";
 import type { Placed } from "./standing.ts";
 import type { steps } from "./steps.ts";
@@ -45,7 +46,7 @@ export function asksAboutFailed(store: string, { runner, assets }: Report): (fai
       return [{ ...entry, plans: state === "refused" ? [] : jobsOf(store, entry, manifest, decisions) }];
     });
     return {
-      versions: versionsOf(manifest),
+      versions: versionsOf(manifest, fixedNumbers(store)),
       undecided: undecidedIn(store, manifest, planned, decisions),
       kept: keptVersion(store, asset)?.version,
     };

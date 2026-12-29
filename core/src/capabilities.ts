@@ -455,6 +455,12 @@ export const CAPABILITIES: Capability[] = [
     commands: ["store verify"],
     core: ["verify"],
   }),
+  entry("assets.pin-versions", "assets", "Fix the version numbers of steps made before versions were recorded", {
+    file: "_pipeline/version-numbers.json and _pipeline/project-id.json",
+    commands: ["store pin-versions [--dry-run]", "store pin-versions --undo"],
+    limit:
+      "it changes no manifest, and refuses while a run works, when a document cannot be read or when a version would read differently; the undo keeps the project id",
+  }),
   entry("assets.check", "assets", "Measure a model or an image against the game's budgets", {
     core: [
       "check mesh MODEL",

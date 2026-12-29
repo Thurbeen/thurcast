@@ -1,4 +1,5 @@
 import type { Manifest, StageRecord } from "./documents.ts";
+import { own } from "./runner/files.ts";
 
 type Recorded = {
   stage: string;
@@ -7,6 +8,7 @@ type Recorded = {
   comment?: string;
   redoOf?: string;
   writtenVersion?: number;
+  fixed?: Placement;
   at: string;
   producers: Recorded[];
 };
@@ -47,18 +49,27 @@ export const endOf = ({ stop, run }: StageRecord) => stop?.at ?? run?.ended_at ?
 const hasOutputs = ({ record }: Recorded) => Object.keys(record.outputs).length > 0;
 const timeOf = ({ at }: Recorded) => Date.parse(at);
 
-function recordedIn(manifest: Manifest): Recorded[] {
+export type FixedNumbers = Record<string, Record<string, Record<string, Placement>>>;
+
+export const NO_FIXED_NUMBERS: FixedNumbers = {};
+
+function recordedIn(manifest: Manifest, numbers: FixedNumbers): Recorded[] {
+  const fixedIn = (round: string) => own(own(numbers, manifest.id) ?? {}, round) ?? {};
   return Object.entries(manifest.rounds).flatMap(([round, { created_at, stages, comment, redo_of, version }]) =>
-    Object.entries(stages).map(([stage, record], index) => ({
-      stage,
-      round,
-      record,
-      at: record.run?.started_at ?? created_at,
-      producers: [],
-      ...(comment === undefined ? {} : { comment }),
-      ...(index === 0 && redo_of !== undefined ? { redoOf: redo_of } : {}),
-      ...(version === undefined ? {} : { writtenVersion: version }),
-    })),
+    Object.entries(stages).map(([stage, record], index) => {
+      const fixed = version === undefined ? own(fixedIn(round), stage) : undefined;
+      return {
+        stage,
+        round,
+        record,
+        at: record.run?.started_at ?? created_at,
+        producers: [],
+        ...(comment === undefined ? {} : { comment }),
+        ...(index === 0 && redo_of !== undefined ? { redoOf: redo_of } : {}),
+        ...(version === undefined ? {} : { writtenVersion: version }),
+        ...(fixed === undefined ? {} : { fixed }),
+      };
+    }),
   );
 }
 
@@ -180,9 +191,9 @@ const isSameRunAs =
       ? record.run.batch === other.record.run.batch
       : other.round === round;
 
-export function placedSteps(manifest: Manifest | undefined): PlacedStep[] {
+export function placedSteps(manifest: Manifest | undefined, numbers: FixedNumbers): PlacedStep[] {
   if (!manifest) return [];
-  const steps = recordedIn(manifest);
+  const steps = recordedIn(manifest, numbers);
   for (const step of steps)
     step.producers = producersOf(
       steps.filter((other) => other !== step),
@@ -191,6 +202,10 @@ export function placedSteps(manifest: Manifest | undefined): PlacedStep[] {
     );
   const placed: PlacedStep[] = [];
   for (const step of inNeedsThenTimeOrder(steps)) {
+    if (step.fixed) {
+      placed.push(Object.assign(step, step.fixed) as PlacedStep);
+      continue;
+    }
     const redone = placed.find(({ round, stage }) => round === step.redoOf && stage === step.stage);
     const redrawn = redone ? undefined : placed.find(({ round }) => round === step.redoOf)?.version;
     const { version, from: madeFrom } = placementOf(placed, {
@@ -223,16 +238,16 @@ export function totalsOf(steps: Pick<PlacedStep, "record">[]): VersionTotals {
   };
 }
 
-export function versionsOf(manifest: Manifest | undefined): AssetVersion[] {
-  const placed = placedSteps(manifest);
-  const numbers = [...new Set(placed.map(({ version }) => version))].sort((a, b) => a - b);
-  return numbers.flatMap((number, index) => {
+export function versionsOf(manifest: Manifest | undefined, numbers: FixedNumbers): AssetVersion[] {
+  const placed = placedSteps(manifest, numbers);
+  const found = [...new Set(placed.map(({ version }) => version))].sort((a, b) => a - b);
+  return found.flatMap((number, index) => {
     const mine = placed.filter(({ version }) => version === number);
     const [first] = mine;
     if (!first) return [];
     const kept = keptIn(placed, number);
     const comment = mine.find((step) => step.comment)?.comment;
-    const from = mine.find((step) => step.from !== undefined)?.from ?? numbers[index - 1];
+    const from = mine.find((step) => step.from !== undefined)?.from ?? found[index - 1];
     return [
       {
         number,

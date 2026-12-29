@@ -1,5 +1,6 @@
 import { controlled } from "./ask.ts";
 import { dayFormat } from "./asset-steps.ts";
+import { type After, isDecidedSince } from "./decided-since.ts";
 import { esc } from "./labels.ts";
 import type { AssetLine, LineEntry } from "./version-row.ts";
 
@@ -54,6 +55,8 @@ export function keptWords(line: AssetLine, shown: number): string {
   return `${byYou}${newer.length ? ` · ${named(newer)} ${newer.length === 1 ? "is" : "are"} newer` : ""}`;
 }
 
+const keptAtIn = ({ kept_version: kept }: AssetLine) => ` data-kept-at="${esc(kept?.kept_at ?? "")}"`;
+
 function wordsBefore({ asset, version, isSending, problem }: Asked, line: AssetLine): string {
   const later = numbersAfter(line, version);
   const stay = later.length
@@ -62,7 +65,7 @@ function wordsBefore({ asset, version, isSending, problem }: Asked, line: AssetL
   const isOff = isSending ? " disabled" : "";
   return `<section class="version-told" role="group" aria-labelledby="current-question"><p><b id="current-question" tabindex="-1">Make Version ${version} the current version of ${esc(asset)}?</b></p>
     <p class="note">The lists, the review page and the next steps you start will use Version ${version}.${stay} Nothing is approved, nothing is deleted, nothing runs, nothing is spent. A batch already queued keeps the files it was given. You can change it back at any time.</p>
-    ${problem ? `<p id="current-problem" role="alert" tabindex="-1">${esc(problem)}</p>` : ""}<p><button type="button" id="current-make" class="btn" data-make-current="make"${isOff}>Make Version ${version} current</button> <button type="button" id="current-cancel" class="btn ghost" data-make-current="cancel"${isOff}>Cancel</button></p></section>`;
+    ${problem ? `<p id="current-problem" role="alert" tabindex="-1">${esc(problem)}</p>` : ""}<p><button type="button" id="current-make" class="btn" data-make-current="make"${keptAtIn(line)}${isOff}>Make Version ${version} current</button> <button type="button" id="current-cancel" class="btn ghost" data-make-current="cancel"${isOff}>Cancel</button></p></section>`;
 }
 
 export function saidThrough(by: string): string {
@@ -85,7 +88,7 @@ function wordsAfter(line: AssetLine, { version, state }: LineEntry, waitsForYou:
       ? `<button type="button" class="btn ghost" data-make-current="undo">Undo</button> `
       : "";
   return `<section class="version-told" aria-label="The current version"><p id="current-words" role="status" tabindex="-1">Version ${version} is the current version, kept by you on ${dayFormat.format(new Date(kept.kept_at))}${esc(saidIn)}.${stay}${standing}</p>
-    <p>${undo}<button type="button" class="btn ghost" data-make-current="newest" data-asset="${esc(line.asset)}">Follow the newest again</button></p></section>`;
+    <p>${undo}<button type="button" class="btn ghost" data-make-current="newest"${keptAtIn(line)} data-asset="${esc(line.asset)}">Follow the newest again</button></p></section>`;
 }
 
 export function currentWords(line: AssetLine, entry: LineEntry, waitsForYou: boolean): string {
@@ -102,24 +105,28 @@ export function forgetTheQuestion() {
 export async function sendChange<Answer extends object>(
   route: "asset-current" | "asset-detach",
   body: object,
-): Promise<Answer | { problem: string }> {
+): Promise<Answer | { problem: string; isDecidedSince?: boolean }> {
   const res = await controlled(`${page.base}/api/${route}`, { body }).catch(() => undefined);
   if (!res) return { problem: LOST_ANSWER };
-  const answer = (await res.json().catch(() => ({}))) as Answer & { error?: string };
-  return res.ok ? answer : { problem: answer.error ?? `refused: ${res.status}` };
+  const answer = (await res.json().catch(() => ({}))) as Answer & { error?: string; code?: string; last?: null };
+  return res.ok
+    ? answer
+    : { problem: answer.error ?? `refused: ${res.status}`, isDecidedSince: isDecidedSince(answer) };
 }
 
-const change = (asset: string, wanted: Wanted) => sendChange<Changed>("asset-current", { asset, ...wanted });
+const change = (asset: string, wanted: Wanted, after: After) =>
+  sendChange<Changed>("asset-current", { asset, ...wanted, after });
 
-async function make() {
+async function make(after: After) {
   if (!asked || asked.isSending) return;
   const sent: Asked = { asset: asked.asset, version: asked.version, isSending: true };
   asked = sent;
   page.render();
-  const answered = await change(sent.asset, { version: sent.version });
+  const answered = await change(sent.asset, { version: sent.version }, after);
   if ("problem" in answered) {
     if (asked === sent) asked = { ...sent, isSending: false, problem: answered.problem };
     else page.toast(answered.problem, "error");
+    if (answered.isDecidedSince) await page.refresh();
     page.render();
     return focusIfLost("#current-problem");
   }
@@ -131,9 +138,12 @@ async function make() {
   focusIfLost("#current-words");
 }
 
-async function goBack(asset: string, wanted: Wanted) {
-  const answered = await change(asset, wanted);
-  if ("problem" in answered) return page.toast(answered.problem, "error");
+async function goBack(asset: string, wanted: Wanted, after: After) {
+  const answered = await change(asset, wanted, after);
+  if ("problem" in answered) {
+    page.toast(answered.problem, "error");
+    return answered.isDecidedSince ? page.refresh() : undefined;
+  }
   done = undefined;
   page.toast(`Version ${answered.current} of ${asset} is current. Nothing was approved, deleted or run.`);
   await page.refresh();
@@ -165,15 +175,15 @@ export function initMakeCurrent(options: Options) {
   document.addEventListener("click", ({ target }) => {
     const pressed = target instanceof Element ? target.closest<HTMLElement>("[data-make-current]") : null;
     if (!(pressed instanceof HTMLButtonElement)) return;
-    const { makeCurrent, version, asset = "" } = pressed.dataset;
+    const { makeCurrent, version, asset = "", keptAt } = pressed.dataset;
     if (makeCurrent === "ask") {
       const row = document.querySelector<HTMLElement>(".version-row");
       asked = { asset: row?.dataset.asset ?? "", version: Number(version), isSending: false };
       page.render();
       focusOn("#current-question");
     } else if (makeCurrent === "cancel") closeCurrentWords();
-    else if (makeCurrent === "make") void make();
-    else if (makeCurrent === "undo" && done) void goBack(done.asset, done.back);
-    else if (makeCurrent === "newest") void goBack(asset, { newest: true });
+    else if (makeCurrent === "make") void make(keptAt || null);
+    else if (makeCurrent === "undo" && done) void goBack(done.asset, done.back, done.keptAt);
+    else if (makeCurrent === "newest") void goBack(asset, { newest: true }, keptAt || null);
   });
 }

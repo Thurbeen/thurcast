@@ -11,6 +11,7 @@ import { readQueue, Refusal, writeEntry } from "./runner/queue.ts";
 import { recordReview } from "./runner/reviews.ts";
 import type { QueueEntry, Worker } from "./runner/schema.ts";
 import type { BeforeWriting } from "./seen.ts";
+import type { After } from "./decided-since.ts";
 import { SHAPE_STAGE, TEXTURE_STAGE, TRY_INPUT, WINNER_STAGE } from "./seeds.ts";
 import { fileIn } from "./bulk.ts";
 
@@ -64,6 +65,7 @@ export type WinnerApproval = {
   comment?: string;
   agentTask?: string;
   beforeWriting?: BeforeWriting | undefined;
+  after?: After | undefined;
 };
 
 function batchOfTheWinner(store: string, asset: string, round: string, madeBy: string | undefined): QueueEntry {
@@ -87,7 +89,7 @@ function batchOfTheWinner(store: string, asset: string, round: string, madeBy: s
 
 export function approveWinner(
   store: string,
-  { asset, round, pick, by, comment, words, agentTask, beforeWriting }: WinnerApproval,
+  { asset, round, pick, by, comment, words, agentTask, beforeWriting, after }: WinnerApproval,
 ): { review: Review; queued: QueueEntry; winner: number } & StartForecast {
   const manifest = loadManifest(store, asset);
   const record = own(own(manifest?.rounds ?? {}, round)?.stages ?? {}, WINNER_STAGE);
@@ -150,7 +152,7 @@ export function approveWinner(
       ...(words ? { words } : {}),
     },
     new Date(),
-    { choosesOne: true, beforeWriting },
+    { choosesOne: true, beforeWriting, after },
   );
   writeEntry(store, queued);
   return { review, queued, winner, ...forecast };

@@ -1,7 +1,9 @@
 import { createHash, randomBytes } from "node:crypto";
 import { existsSync, realpathSync, rmSync } from "node:fs";
 import { join } from "node:path";
+import { isDeepStrictEqual } from "node:util";
 import { parse } from "../contract.ts";
+import { DecidedSince } from "../decided-since.ts";
 import { writeFileAtomic, writeJsonAtomic } from "../runner/files.ts";
 import { lock } from "../runner/lock.ts";
 import { PIPELINE } from "../runner/pipeline-folder.ts";
@@ -159,16 +161,32 @@ const found = (entries: Reference[], id: string): Reference => {
   return entry;
 };
 
+function refuseIfEditedSince(before: Reference, edit: ReferenceEdit, was: ReferenceEdit) {
+  const wanted = { ...edit, ...cleaned(edit) };
+  const fields = Object.keys(was) as (keyof ReferenceEdit)[];
+  const changed = fields.filter(
+    (field) =>
+      !isDeepStrictEqual(before[field], was[field]) &&
+      !(wanted[field] !== undefined && isDeepStrictEqual(before[field], wanted[field])),
+  );
+  if (changed.length)
+    throw new DecidedSince(
+      `the ${changed.join(" and the ")} of ${before.title} ${changed.length === 1 ? "was" : "were"} changed`,
+      Object.fromEntries(fields.map((field) => [field, before[field]])),
+    );
+}
+
 export const editReference = (
   store: string,
   id: string,
   edit: ReferenceEdit,
-  { draftsOnly }: Limited = {},
+  { draftsOnly, was = {} }: Limited & { was?: ReferenceEdit } = {},
 ): Promise<Reference> =>
   changingStyle(store, () => {
     const entries = readLibrary(store);
     const before = found(entries, id);
     if (draftsOnly) refuseBeyondDrafts(before, edit);
+    refuseIfEditedSince(before, edit, was);
     const after = edited(entries, before, edit);
     save(
       store,

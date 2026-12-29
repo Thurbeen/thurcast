@@ -14,6 +14,7 @@ import { adapterInputName, keptAdapter } from "../adapters.ts";
 import { batchProblems, Refusal } from "./queue.ts";
 import type { Batch, Gate, QueueEntry } from "./schema.ts";
 import { bulkRootOf, fileIn, notFoundIn } from "../bulk.ts";
+import { fixedNumbers } from "../version-numbers.ts";
 import {
   type PlacedStep,
   type Placement,
@@ -238,6 +239,7 @@ export type Todo = {
   inputs: JobInput[];
   round: string;
   version: number;
+  from?: number;
   redo?: { of: string; comment: string };
   priority: number;
   previous?: StageRecord;
@@ -284,7 +286,7 @@ function ranWithAnotherAdapter(
   return undefined;
 }
 
-type RoundPlace = { round: string; version: number };
+type RoundPlace = { round: string } & Placement;
 
 function roundFor(
   manifest: Manifest | undefined,
@@ -294,13 +296,14 @@ function roundFor(
   claimed: Map<string, number>,
   redo: Todo["redo"],
 ): RoundPlace {
+  const startedFrom = (number: number) => (from !== undefined && from < number ? { from } : {});
   for (let attempt = 1; ; attempt += 1) {
     const round = attempt === 1 ? first : `${first}-${attempt}`;
     const made = own(manifest?.rounds ?? {}, round);
     if (!made) {
       if ((claimed.get(round) ?? version) !== version) continue;
       claimed.set(round, version);
-      return { round, version };
+      return { round, version, ...startedFrom(version) };
     }
     const record = own(made.stages, stage);
     if (isProduced(record) || record?.state === "redo") continue;
@@ -310,7 +313,8 @@ function roundFor(
     const onlyTheUnfinishedStep = record !== undefined && inRound.length === 1;
     const answersTheSame = made.redo_of === redo?.of && (made.comment ?? "") === (redo?.comment ?? "");
     const isAnUnfinishedRerun = onlyTheUnfinishedStep && from !== undefined && held > from && answersTheSame;
-    if (record?.job_key === key || isThisVersion || isAnUnfinishedRerun) return { round, version: held };
+    if (record?.job_key === key || isThisVersion || isAnUnfinishedRerun)
+      return { round, version: held, ...startedFrom(held) };
   }
 }
 
@@ -439,7 +443,7 @@ function planAsset(
     const adapter = typeof params.adapter === "string" ? keptAdapter(store, params.adapter) : null;
     if (adapter) inputs.push({ name: adapterInputName(adapter.loop), file: adapter.file, sha256: adapter.sha256 });
     if (blockedBy) {
-      placed ??= placedSteps(manifest);
+      placed ??= placedSteps(manifest, fixedNumbers(store));
       const refused = redoneStep(placed, definition.stage, decisions);
       const noRunAloneStartsIt =
         blockedByFailure ||
@@ -498,7 +502,7 @@ function planAsset(
     else if (failed.has(key)) plans.set(definition.stage, { ...at, kind: "failed", error: failed.get(key) ?? "" });
     else {
       const priority = redo ? REDO : underWay ? ASSET_UNDER_WAY : NEW_ASSET;
-      placed ??= placedSteps(manifest);
+      placed ??= placedSteps(manifest, fixedNumbers(store));
       const producers = producersOf(placed, identity.inputs);
       const startsFrom = redo ? undefined : own(batch.regenerates?.from ?? {}, spec.id);
       const answering =

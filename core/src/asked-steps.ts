@@ -41,7 +41,8 @@ import {
 } from "./two-decisions.ts";
 import { readingManifestsOnce } from "./store.ts";
 import { alreadyTextured, texturedTry } from "./textured-try.ts";
-import { type AssetVersion, type VersionStep, versionsOf } from "./versions.ts";
+import { fixedNumbers } from "./version-numbers.ts";
+import { type AssetVersion, type FixedNumbers, type VersionStep, versionsOf } from "./versions.ts";
 
 export type Planned = Pick<QueueEntry, "batch" | "state"> & { plans: StagePlan[] };
 
@@ -122,8 +123,12 @@ function pictureToDecide(versions: AssetVersion[], approvedIn3d: StepOfRound[], 
 
 type Decided = { decisions: Reviewed["decisions"]; approvedIn3d: StepOfRound[] };
 
-function undecidedAmong(manifest: Manifest, planned: Planned[], { decisions, approvedIn3d }: Decided): Undecided[] {
-  const versions = versionsOf(manifest);
+function undecidedAmong(
+  manifest: Manifest,
+  versions: AssetVersion[],
+  planned: Planned[],
+  { decisions, approvedIn3d }: Decided,
+): Undecided[] {
   const made = doneIn(planned);
   const gateOf = gatesOf(planned);
   const pictureIn = pictureToDecide(versions, approvedIn3d, gateOf);
@@ -147,10 +152,10 @@ function undecidedAmong(manifest: Manifest, planned: Planned[], { decisions, app
   return [...new Map(undecided.map((each) => [`${each.round}|${each.stage}|${each.gate}`, each])).values()];
 }
 
-export function modelsOnlyChecked(manifest: Manifest, planned: Planned[]): StepOfRound[] {
+export function modelsOnlyChecked(manifest: Manifest, numbers: FixedNumbers, planned: Planned[]): StepOfRound[] {
   const made = doneIn(planned);
   const gateOf = gatesOf(planned);
-  return versionsOf(manifest).flatMap((version) => {
+  return versionsOf(manifest, numbers).flatMap((version) => {
     const model = modelThatAsks(version, gateOf) ? undefined : modelOf(version);
     const waitsForQa = made.some((each) => each.gate === "qa" && model !== undefined && isSameStep(model)(each));
     const isLast =
@@ -159,9 +164,13 @@ export function modelsOnlyChecked(manifest: Manifest, planned: Planned[]): StepO
   });
 }
 
-function resultsApproved(manifest: Manifest, planned: Planned[], decisions: Reviewed["decisions"]): StepOfRound[] {
+function resultsApproved(
+  versions: AssetVersion[],
+  planned: Planned[],
+  decisions: Reviewed["decisions"],
+): StepOfRound[] {
   const gateOf = gatesOf(planned);
-  const results = versionsOf(manifest).flatMap((version) => resultIn3d(version, gateOf) ?? []);
+  const results = versions.flatMap((version) => resultIn3d(version, gateOf) ?? []);
   return results
     .filter(({ record }) => record.state === "approved" && !isChosenByAnAgent(decisions, record))
     .map(({ round, stage }) => ({ round, stage }));
@@ -179,9 +188,10 @@ export function undecidedIn(
   planned: Planned[],
   decisions: Reviewed["decisions"],
 ): UndecidedSteps {
-  const approvedIn3d = resultsApproved(manifest, planned, decisions);
+  const versions = versionsOf(manifest, fixedNumbers(store));
+  const approvedIn3d = resultsApproved(versions, planned, decisions);
   const undecidedOf = (isWanted: (entry: Planned) => boolean) =>
-    undecidedAmong(manifest, planned.filter(isWanted), { decisions, approvedIn3d });
+    undecidedAmong(manifest, versions, planned.filter(isWanted), { decisions, approvedIn3d });
   const waiting = undecidedOf(({ state }) => state !== "stopped");
   const stopped = undecidedOf(({ state }) => state === "stopped");
   const chosen = doneIn(planned)
@@ -230,7 +240,7 @@ export const resultsApprovedOf = (
   entries: QueueEntry[],
 ): StepOfRound[] =>
   resultsApproved(
-    manifest,
+    versionsOf(manifest, fixedNumbers(store)),
     plannedFrom(
       store,
       manifest,
@@ -246,8 +256,8 @@ export function isOneOfTheTwoDecisions(store: string, asset: string, step: StepO
   if (!reviewed || !record || isAPlainPicture(step.stage, record)) return true;
   const planned = plannedFrom(store, reviewed.manifest, reviewed.decisions, entriesOf(store, asset));
   const gateOf = gatesOf(planned);
-  const versions = versionsOf(reviewed.manifest);
-  const approvedIn3d = resultsApproved(reviewed.manifest, planned, reviewed.decisions);
+  const versions = versionsOf(reviewed.manifest, fixedNumbers(store));
+  const approvedIn3d = resultsApproved(versions, planned, reviewed.decisions);
   const pictureIn = pictureToDecide(versions, approvedIn3d, gateOf);
   return versions.some((version) =>
     [pictureIn(version), resultIn3d(version, gateOf)].some(
@@ -308,7 +318,7 @@ function readAskedOfAPerson(store: string, only: Set<string> | undefined): Asked
     const undecided = undecidedSteps(store, manifest, decisions, ofTheAsset);
     const { asks, asksNothing } = whatReviewAsks(
       asset,
-      versionsOf(manifest),
+      versionsOf(manifest, fixedNumbers(store)),
       undecided,
       keptVersion(store, asset)?.version,
     );
@@ -342,7 +352,7 @@ export function stepToDecide(store: string, asset: string, what: DecisionOfAnAss
   if (!reviewed) throw nothing;
   const { manifest, decisions } = reviewed;
   const planned = plannedFrom(store, manifest, decisions, entriesOf(store, asset));
-  const versions = versionsOf(manifest);
+  const versions = versionsOf(manifest, fixedNumbers(store));
   const undecided = undecidedIn(store, manifest, planned, decisions);
   const isForAPerson = (step: StepOfRound) =>
     undecided.waiting.some((each) => each.gate === "owner" && isSameStep(step)(each));

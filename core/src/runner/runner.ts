@@ -15,6 +15,7 @@ import {
 import { gatesOf } from "../asked-steps.ts";
 import type { Starter } from "../rental/allowance.ts";
 import { recordedSource, sourcePicture, withSource } from "../source-picture.ts";
+import { fixedNumbers, fixNumberOfNewStep } from "../version-numbers.ts";
 import { makesAModel } from "../two-decisions.ts";
 import { readJson } from "../store.ts";
 import { type Stamp, stampedBytes } from "../stamp.ts";
@@ -467,6 +468,12 @@ async function runAsTheOnlyRunner(options: RunOptions, holder: string): Promise<
     const before = own(round.stages, job.stage);
     if (before && before.job_key !== job.key && (isProduced(before) || before.state === "redo"))
       throw new Error(`round ${job.round} of ${job.asset} already holds a produced ${job.stage}: it is not rewritten`);
+    if (!before && round.version === undefined)
+      fixNumberOfNewStep(
+        store,
+        { asset: job.asset, round: job.round, stage: job.stage },
+        { version: job.version, ...(job.from === undefined ? {} : { from: job.from }) },
+      );
     manifest.rounds = { ...manifest.rounds, [job.round]: round };
     round.stages = {
       ...round.stages,
@@ -562,7 +569,9 @@ async function runAsTheOnlyRunner(options: RunOptions, holder: string): Promise<
   const pictureBehind = (job: PlannedJob, result: JobResult) => {
     const manifest = manifests.get(job.asset);
     const gateOf = gatesOf(everyValidEntry.map(({ batch }) => ({ batch, plans: [] })));
-    return manifest && sourcePicture(manifest, { round: job.round, stage: job.stage }, gateOf, recordedSource(result));
+    if (!manifest) return undefined;
+    const model = { round: job.round, stage: job.stage };
+    return sourcePicture(manifest, fixedNumbers(store), model, gateOf, recordedSource(result));
   };
 
   const finish = async (
