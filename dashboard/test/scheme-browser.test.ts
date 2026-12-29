@@ -93,6 +93,17 @@ describe("the page is light or dark as the person chose", {
     }
   });
 
+  test("the logo of the setup page is the one for the chosen ground", async () => {
+    await systemIs("dark");
+    await openChoice();
+    await choose("light");
+    await browser.open(`${dashboard.base}/welcome`, "document.querySelector('.welcome-logo')?.currentSrc");
+    await browser.until(
+      "document.querySelector('.welcome-logo').currentSrc.endsWith('/mark-animated-light.svg')",
+      "the mark for a light ground",
+    );
+  });
+
   test("the keyboard chooses, and each choice is a touch target", async () => {
     await systemIs("dark");
     await openChoice();

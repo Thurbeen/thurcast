@@ -10,9 +10,9 @@
     const chosen = keptScheme();
     if (chosen) document.documentElement.dataset.scheme = chosen;
     else delete document.documentElement.dataset.scheme;
-    for (const bar of document.querySelectorAll<HTMLMetaElement>("meta[name=theme-color]")) {
-      const ofTheSystem = `(prefers-color-scheme: ${bar.dataset.of})`;
-      bar.media = chosen ? (bar.dataset.of === chosen ? "all" : "not all") : ofTheSystem;
+    for (const part of document.querySelectorAll<HTMLMetaElement | HTMLSourceElement>("[data-of]")) {
+      const ofTheSystem = `(prefers-color-scheme: ${part.dataset.of})`;
+      part.media = chosen ? (part.dataset.of === chosen ? "all" : "not all") : ofTheSystem;
     }
   };
 
