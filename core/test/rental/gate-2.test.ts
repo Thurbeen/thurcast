@@ -114,6 +114,7 @@ test("a kept seed whose batch cannot be queued is said to be recorded, and the r
   chmodSync(queue, 0o755);
   assert.notEqual(failed.code, 0);
   assert.match(failed.stderr, /seed 2 of scout is recorded, but its batch could not be queued: .*Choose it again/);
+  assert.ok(!failed.stderr.includes(world.store), failed.stderr);
   const before = readReviews(world.store);
   assert.equal(before.length, 1);
 

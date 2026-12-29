@@ -90,6 +90,8 @@ describe("a seed kept on the page whose batch cannot be queued", {
     const said = await browser.evaluate<string>(TOASTS);
     assert.match(said, new RegExp(`seed 2 of ${asset} is recorded, but its batch could not be queued`));
     assert.doesNotMatch(said, /not recorded/i);
+    assert.ok(!said.includes(world.store), said);
+    assert.match(said, /the queue cannot be written \(EACCES\)/);
     await browser.evaluate(`${toastButton("Choose it again")}.click()`);
     await browser.until(`${TOASTS}.includes("The batch of ${asset} has your choice now")`, "the answer");
     assert.equal(await browser.evaluate(`Boolean(${toastButton("Choose it again")})`), false);
