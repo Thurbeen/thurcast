@@ -17,7 +17,7 @@ export const VIEWPORTS: Viewport[] = [
 ];
 
 export const RED_WITHOUT_A_CONTROL =
-  ":is(.s-failed, .machine-pulse i, h1, h1 :not(a, button), h2, h2 :not(a, button), [aria-current] .ic, [aria-current] .ic *)";
+  ":is(.s-failed, .sev-major, .machine-pulse i, h1, h1 :not(a, button), h2, h2 :not(a, button), [aria-current] .ic, [aria-current] .ic *)";
 
 export function findChromium(): string | undefined {
   const candidates = [

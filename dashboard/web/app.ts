@@ -1737,7 +1737,7 @@ function chart(hourly: number[]): string {
 
 function ring(fraction: number): string {
   const pct = Math.round(fraction * 100);
-  return `<div class="ring" style="background:conic-gradient(var(--ember) 0 ${pct}%, var(--line) ${pct}% 100%)"><b>${pct}%</b></div>`;
+  return `<div class="ring" style="background:conic-gradient(var(--moss) 0 ${pct}%, var(--line) ${pct}% 100%)"><b>${pct}%</b></div>`;
 }
 
 function thumb(path: string, tag: string, group: string, index: number): string {
@@ -2255,7 +2255,7 @@ function reviewView(): string {
   const queue = reviewQueue();
   const item = currentItem();
   const stepper = queue.length
-    ? `<div class="stepper"><button class="btn ghost icon" data-action="prev-asset" aria-label="Previous asset" ${state.reviewIndex === 0 ? "disabled" : ""}>${icon("prev")}</button><span aria-live="polite">${state.reviewIndex + 1} of ${queue.length}</span><div class="bar" title="newest first"><i style="width:${((state.reviewIndex + 1) / queue.length) * 100}%;background:var(--ember)"></i></div><button class="btn ghost icon" data-action="next-asset" aria-label="Next asset" ${state.reviewIndex >= queue.length - 1 ? "disabled" : ""}>${icon("next")}</button></div>`
+    ? `<div class="stepper"><button class="btn ghost icon" data-action="prev-asset" aria-label="Previous asset" ${state.reviewIndex === 0 ? "disabled" : ""}>${icon("prev")}</button><span aria-live="polite">${state.reviewIndex + 1} of ${queue.length}</span><div class="bar" title="newest first"><i style="width:${((state.reviewIndex + 1) / queue.length) * 100}%;background:var(--moss)"></i></div><button class="btn ghost icon" data-action="next-asset" aria-label="Next asset" ${state.reviewIndex >= queue.length - 1 ? "disabled" : ""}>${icon("next")}</button></div>`
     : "";
   const header = titled(stepper);
   const banner = state.review.error
@@ -5276,9 +5276,9 @@ function deviceView(): string {
   const gpuCard = `<div class="card"><div class="label">${icon("gpu", "sm")} GPU ${g.name ? `<span class="mono">${esc(g.name)}</span>` : ""}</div>
     ${
       g.available
-        ? `<div class="kpi">${g.utilisation ?? "?"}<small> % busy</small></div>${meter(g.utilisation ?? 0, "var(--ember)")}
+        ? `<div class="kpi">${g.utilisation ?? "?"}<small> % busy</small></div>${meter(g.utilisation ?? 0, "var(--gold)")}
            <div class="mono" style="margin-top:6px">VRAM ${g.memoryUsed !== undefined ? (g.memoryUsed / 1024).toFixed(1) : "?"} / ${g.memoryTotal !== undefined ? (g.memoryTotal / 1024).toFixed(1) : "?"} GB · ${g.temperature ?? "?"} °C · ${g.power !== undefined ? Math.round(g.power) : "?"} / ${g.powerLimit !== undefined ? Math.round(g.powerLimit) : "?"} W</div>
-           ${spark(d.history.gpu, "var(--ember)")}`
+           ${spark(d.history.gpu, "var(--gold)")}`
         : `<div class="kpi">${g.busy ? "In use" : "Idle"}</div><div class="mono down" style="margin-top:6px">Metrics unavailable: ${esc(g.reason ?? "unknown")}</div>`
     }
     ${g.users.map((u) => `<div class="mono ellipsis" style="margin-top:6px" title="${esc(u.command)}">${u.pid} · ${esc(u.command)}</div>`).join("")}</div>`;
@@ -5461,7 +5461,7 @@ function rentalsCard(rentals: Rentals): string {
     ${forgotten.length ? `<p class="alert" role="alert">${icon("alert", "sm")} ${forgotten.length} rented ${forgotten.length === 1 ? "GPU is" : "GPUs are"} still running with no batch running: delete ${forgotten.length === 1 ? "it" : "them"} or run the watchdog.</p>` : ""}
     ${rentals.unreadable.length ? `<p class="alert" role="alert">${icon("alert", "sm")} ${rentals.unreadable.length} rental ${rentals.unreadable.length === 1 ? "record cannot" : "records cannot"} be read, so a pod may be billing unseen: ${esc(rentals.unreadable.join(", "))}</p>` : ""}
     <div class="kpi">${money(rentals.spent)}<small> spent${rentals.ceiling === null ? ", no ceiling set" : ` of ${money(rentals.ceiling)}`}</small></div>
-    ${rentals.ceiling === null ? "" : `<div class="bar" role="img" aria-label="${Math.round(used)}% of the ceiling spent"><i style="width:${used}%;background:${used > 80 ? "var(--ember)" : "var(--moss)"}"></i></div>`}
+    ${rentals.ceiling === null ? "" : `<div class="bar" role="img" aria-label="${Math.round(used)}% of the ceiling spent"><i style="width:${used}%;background:${used > 80 ? "var(--gold)" : "var(--moss)"}"></i></div>`}
     ${used > 80 ? `<p class="ceiling-warning" role="alert">${icon("alert", "sm")} Past 80 % of the ceiling: a new pod may be refused.</p>` : ""}
     <div class="mono note">${live.length} running now · ${rentals.instances.length} rented in all${rentals.unreadable.length ? ` · ${rentals.unreadable.length} unreadable records` : ""}</div>
     ${rentals.instances.length ? `<ul class="rental-list">${[...live, ...rentals.instances.filter((i) => i.state === "deleted").reverse()].map(row).join("")}</ul>` : ""}
