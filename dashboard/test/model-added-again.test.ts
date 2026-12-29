@@ -151,10 +151,27 @@ test("a new model beside a kept version that waits says that Review asks for the
   keepVersion(at.world.store, ASSET, { version: 1, kept_by: "owner", was: 1 });
   const again = await newModel();
   const added = answer<Added>(at, ...again, "--picture", picture());
-  assert.deepEqual([added.state, added.reason], ["not asked yet", "asked after Version 1, which you keep"]);
+  assert.deepEqual([added.state, added.reason], ["not asked", "asked after Version 1, which you keep"]);
   assert.deepEqual(asked(), ["model-1/game"]);
   const text = lines(at, ...(await newModel()), "--picture", picture());
-  assert.match(text, /the model is added, not asked yet \(asked after Version 1, which you keep\)/);
+  assert.match(text, /the model is added, not asked \(asked after Version 1, which you keep\)/);
+});
+
+test("a check of a model that waits is not asked, and the answer names the command that takes it", async () => {
+  at = emptyProject();
+  draw("r1", "concept", ["concept.png"]);
+  answer<Added>(at, ...(await newModel()));
+  const writesAReport = `require("node:fs").writeFileSync(process.argv[1] + "/report.txt", "closed")`;
+  const check = ["Check mesh", "--tool", "mesh-check@1.0.0", "--from", "game"];
+  const checked = answer<Added & { stage: string; next: string }>(
+    at,
+    ...["step", "run", ASSET, ...check, "--", process.execPath, "-e", writesAReport, "{out}"],
+  );
+  assert.deepEqual([checked.state, checked.reason], ["not asked", "it is neither the picture nor the 3D result"]);
+  assert.deepEqual(asked(), ["model-1/game"]);
+  const words = `review approve ${ASSET} ${checked.round} ${checked.stage} --comment`;
+  assert.equal(checked.next, `thurcast ${words} "WHY"`);
+  answer(at, ...words.split(" "), "no holes", ...shownNow(at, ASSET, checked.stage));
 });
 
 test("a picture whose file is gone is not said to ask", async () => {

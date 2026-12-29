@@ -5,6 +5,7 @@ import { NAME } from "./compat.ts";
 import { GATE_2_STAGE, seedsOf, WINNER_STAGE } from "./seeds.ts";
 import { jobsOf, WILL_RUN } from "./queued-work.ts";
 import {
+  isNotContinued,
   isSameStep,
   type Continuation,
   type ReviewItem,
@@ -343,7 +344,9 @@ function readAskedOfAPerson(store: string, only: Set<string> | undefined): Asked
   });
 }
 
-export type WhenAsked = { state: "waiting for you" } | { state: "not asked yet"; reason: string };
+export type WhenAsked = { state: "waiting for you" } | { state: "not asked"; reason: string; next?: string };
+
+const OWN_CHOICE = "it is neither the picture nor the 3D result";
 
 export function whenAsked(store: string, asset: string, step: StepOfRound): WhenAsked {
   const reviewed = reviewedAsset(store, asset);
@@ -353,7 +356,10 @@ export function whenAsked(store: string, asset: string, step: StepOfRound): When
   const versions = versionsOf(manifest, fixedNumbers(store));
   const { asksNothing } = whatReviewAsks(asset, versions, undecided, keptVersion(store, asset)?.version);
   const notAsked = asksNothing.find(isSameStep(step));
-  return notAsked ? { state: "not asked yet", reason: notAsked.why } : { state: "waiting for you" };
+  if (!notAsked) return { state: "waiting for you" };
+  if (!isNotContinued(notAsked)) return { state: "not asked", reason: notAsked.why };
+  const { because, next = `${NAME} status` } = notAsked;
+  return { state: "not asked", reason: because ? `${OWN_CHOICE}; ${because}` : OWN_CHOICE, next };
 }
 
 export const DECISIONS_OF_AN_ASSET = ["picture", "model"] as const;

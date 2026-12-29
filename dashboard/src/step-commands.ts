@@ -75,12 +75,11 @@ const runStep: Command["run"] = async ({ args, values, scope }): Promise<StepRun
   const held = report.waiting[0]?.reason;
   if (held) return { ...waits, reason: held };
   const { round } = newestProduced(store, { asset, stage });
-  return {
-    ...queued,
-    round,
+  const asked = {
+    next: `${NAME} review approve ${asset} ${round} ${stage}`,
     ...whenAsked(store, asset, { round, stage }),
-    next: commandIn(scope(), `review approve ${asset} ${round} ${stage}`),
   };
+  return { ...queued, round, ...asked, next: commandIn(scope(), asked.next.slice(`${NAME} `.length)) };
 };
 
 export const STEP_COMMANDS: Record<string, Command> = {
