@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { after, before, beforeEach, describe, test } from "node:test";
 import { keepVersion } from "../../core/src/current-version.ts";
 import { DOCUMENT, documentOf, SECRET, withAPerson } from "./asset-current-support.ts";
-import { Browser, findChromium, VIEWPORTS, type Viewport } from "./browser.ts";
+import { Browser, FAILED_MARK, findChromium, VIEWPORTS, type Viewport } from "./browser.ts";
 import { type Side, snapshot } from "./command-support.ts";
 import { startDashboard } from "./dashboard-server.ts";
 import { storeOfVersions } from "./version-store.ts";
@@ -30,7 +30,7 @@ const CORAL_IN_ROW = `(() => {
   document.body.append(probe);
   const tone = getComputedStyle(probe).color;
   probe.remove();
-  return [...document.querySelectorAll('.version-row *')].filter((e) => [getComputedStyle(e).backgroundColor, getComputedStyle(e).borderTopColor].includes(tone)).length;
+  return [...document.querySelectorAll('.version-row *')].filter((e) => !e.matches(${JSON.stringify(FAILED_MARK)}) && [getComputedStyle(e).backgroundColor, getComputedStyle(e).borderTopColor].includes(tone)).length;
 })()`;
 
 describe("Assets: make an older version current from the page", {

@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { after, before, describe, test } from "node:test";
 import { cube, scratchFolder, writeGlb, writePng } from "../../core/test/mesh/shapes.ts";
 import { batch, stage } from "../../core/test/runner/support.ts";
-import { Browser, findChromium, VIEWPORTS, type Viewport } from "./browser.ts";
+import { Browser, FAILED_MARK, findChromium, VIEWPORTS, type Viewport } from "./browser.ts";
 import { answer, emptyProject, fileOf } from "./command-support.ts";
 import { startDashboard } from "./dashboard-server.ts";
 
@@ -316,7 +316,7 @@ describe("Assets: the steps, the versions and a comparison of an opened asset", 
         const tone = getComputedStyle(probe).color;
         probe.remove();
         return [...document.querySelectorAll('body *')]
-          .filter((e) => e.getBoundingClientRect().width > 1 && [getComputedStyle(e).backgroundColor, getComputedStyle(e).borderTopColor].includes(tone))
+          .filter((e) => e.getBoundingClientRect().width > 1 && !e.matches(${JSON.stringify(FAILED_MARK)}) && [getComputedStyle(e).backgroundColor, getComputedStyle(e).borderTopColor].includes(tone))
           .map((e) => e.textContent.trim());
       })()`);
       assert.equal(coral.length, 1, coral.join(" | "));

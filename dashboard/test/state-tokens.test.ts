@@ -4,7 +4,9 @@ import { join } from "node:path";
 import { describe, test } from "node:test";
 
 const WEB = join(import.meta.dirname, "..", "web");
-const css = readFileSync(join(WEB, "app.css"), "utf8");
+const css = ["theme/family.css", "theme/thurcast.css", "app.css"]
+  .map((file) => readFileSync(join(WEB, file), "utf8"))
+  .join("\n");
 const STATES = ["queued", "running", "waiting-for-you", "blocked", "done", "failed"];
 const COLOUR_PROPERTY = /^(color|background(-color)?|border(-[a-z]+)*|fill|stroke|outline(-color)?|box-shadow)$/;
 const LITERAL_COLOUR = /#[0-9a-f]{3,8}\b|rgba?\(|hsla?\(|var\(--(?!state-)/i;

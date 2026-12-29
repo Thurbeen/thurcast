@@ -29,9 +29,17 @@ app:
     cd app/src-tauri && cargo test --locked
 
 # Lint the TypeScript packages, and fail on a former project name.
-lint: former-names
+lint: former-names family-theme
     npm ci
     npx biome ci --error-on-warnings
+
+# Fail when the copied family colours differ from the thurbox website at the pinned commit, and name each changed value.
+family-theme:
+    node dashboard/scripts/family-theme.ts --check
+
+# Copy the family colours again from the pinned commit. Run it after the pin in dashboard/scripts/family-theme.ts moved.
+copy-family-theme:
+    node dashboard/scripts/family-theme.ts
 
 # Fail on a former project name outside the files that keep the previous release's names working. docs/deprecations.md lists them.
 former-names:

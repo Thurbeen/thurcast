@@ -27,84 +27,6 @@
   font-display: swap;
 }
 
-:root {
-  --bar-h: 58px;
-  --g0: #0d0e11;
-  --g1: #15171b;
-  --g2: #1d2025;
-  --g3: #2a2d34;
-  --hair: rgba(255, 255, 255, 0.07);
-  --coral: #ff5f52;
-  --coral-ink: #2a0a06;
-  --chip-hue: 174;
-  --proj: hsl(var(--chip-hue) 58% 56%);
-  --bg: var(--g0);
-  --bg-2: var(--g1);
-  --surface: var(--g1);
-  --preview-ground: radial-gradient(circle at 50% 30%, var(--field-line), var(--g3) 75%);
-  --surface-2: var(--g2);
-  --line: var(--hair);
-  --line-2: var(--g3);
-  --field-line: #6b6f78;
-  --text: #f3f0ea;
-  --muted: #aaa59c;
-  --faint: #8c877f;
-  --ember: var(--proj);
-  --ember-2: #e8e4dc;
-  --arcane: #a27bff;
-  --blood: #d43a4e;
-  --moss: #5fbf7a;
-  --gold: #d9a441;
-  --state-queued-ink: #c9ced6;
-  --state-queued-fill: transparent;
-  --state-queued-line: #9aa3b2;
-  --state-queued-mark: "○";
-  --state-running-ink: #8fb8ff;
-  --state-running-fill: #1d3157;
-  --state-running-line: #8fb8ff;
-  --state-running-mark: "●";
-  --state-waiting-for-you-ink: #1a1407;
-  --state-waiting-for-you-fill: #f5b83d;
-  --state-waiting-for-you-line: #f5b83d;
-  --state-waiting-for-you-mark: "◆";
-  --state-blocked-ink: #d9b8ff;
-  --state-blocked-fill: transparent;
-  --state-blocked-line: #c48bff;
-  --state-blocked-mark: "‖";
-  --state-done-ink: #6edb9f;
-  --state-done-fill: #16392a;
-  --state-done-line: #6edb9f;
-  --state-done-mark: "✓";
-  --state-failed-ink: #ff9a90;
-  --state-failed-fill: #4a1d1a;
-  --state-failed-line: #ff9a90;
-  --state-failed-mark: "!";
-  --radius: 12px;
-  --shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
-  --serif: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
-  --sans: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  --mono: "JetBrains Mono", ui-monospace, Menlo, monospace;
-  --display: "Bricolage Grotesque", "Arial Narrow", var(--sans);
-  --body: "Inter", var(--sans);
-  --action: var(--coral);
-  --action-ink: var(--coral-ink);
-  --agent: #6eff6e;
-  --link: #e8e4dc;
-  --door: #6eff6e;
-  --door-ink: #0c2a0c;
-  --door-code: #d9f7d9;
-  --door-code-bg: #08090b;
-  --pending: #3a2a10;
-  --pending-ink: #ffd98a;
-  --side: 84px;
-  --gap: 14px;
-  --pad: 26px;
-  --safe-top: env(safe-area-inset-top, 0px);
-  --safe-right: env(safe-area-inset-right, 0px);
-  --safe-bottom: env(safe-area-inset-bottom, 0px);
-  --safe-left: env(safe-area-inset-left, 0px);
-  --bar-total: calc(var(--bar-h) + var(--safe-top));
-}
 *,
 *::before,
 *::after {
@@ -1437,7 +1359,7 @@ input[type="color"] {
   height: 40px;
   border-radius: 9px;
   object-fit: cover;
-  background: var(--g2);
+  background: var(--well-hover);
   color: var(--faint);
 }
 .finding-row > .finding {
@@ -2694,7 +2616,7 @@ details.rules ul {
   width: 44px;
   height: 44px;
   object-fit: contain;
-  background: var(--line);
+  background: var(--well-try);
   border-radius: 4px;
 }
 .seed-choice:has(input:checked) {
@@ -2715,7 +2637,7 @@ details.rules ul {
   aspect-ratio: 3 / 4;
   object-fit: contain;
   border-radius: var(--radius);
-  background: var(--surface-2);
+  background: var(--well-hover);
 }
 .rentals {
   margin-bottom: var(--gap);
@@ -3211,7 +3133,7 @@ div.stage-col {
   margin-left: -8px;
   border-radius: 7px;
   object-fit: contain;
-  background: radial-gradient(circle at 50% 30%, var(--g3), var(--g1) 75%);
+  background: radial-gradient(circle at 50% 30%, var(--well-lit), var(--well-edge) 75%);
   box-shadow: 0 0 0 2px var(--g2);
 }
 .switcher-list a:hover,
@@ -4145,7 +4067,7 @@ div.stage-col {
   height: calc(var(--in-game) + 8px);
   padding: 4px;
   border-radius: 10px 0 0;
-  background: var(--g0);
+  background: var(--well-deep);
 }
 .rv-tile-name {
   overflow: hidden;
@@ -4309,7 +4231,7 @@ body:has(.rv-bar) .toasts {
   width: 72px;
   aspect-ratio: 1;
   border-radius: 10px;
-  background: var(--g2);
+  background: var(--well-hover);
   overflow: hidden;
 }
 .rv-row-picture img {
@@ -4502,7 +4424,7 @@ body:has(.rv-bar) .toasts {
   border-color: var(--state-queued-line);
 }
 .stage-strip .cell.s-running {
-  background: var(--state-running-fill);
+  background: var(--state-running-line);
   border-color: var(--state-running-line);
 }
 .stage-strip .cell.s-waiting-for-you {
@@ -4514,11 +4436,11 @@ body:has(.rv-bar) .toasts {
   border-color: var(--state-blocked-line);
 }
 .stage-strip .cell.s-done {
-  background: var(--state-done-fill);
+  background: var(--state-done-line);
   border-color: var(--state-done-line);
 }
 .stage-strip .cell.s-failed {
-  background: var(--state-failed-fill);
+  background: var(--state-failed-line);
   border-color: var(--state-failed-line);
 }
 .stage-strip .cell.is-next {
@@ -4608,7 +4530,7 @@ body:has(.rv-bar) .toasts {
 }
 .station .stage-col[aria-pressed="true"],
 .stage-row.station.is-gate .stage-col[aria-pressed="true"] {
-  background: var(--g3);
+  background: var(--g2);
 }
 .station .row-label {
   font-size: 15px;
@@ -4723,7 +4645,7 @@ body:has(.rv-bar) .toasts {
   place-items: center;
   overflow: hidden;
   border-radius: 12px;
-  background: radial-gradient(circle at 50% 30%, var(--g3), var(--g1) 75%);
+  background: radial-gradient(circle at 50% 30%, var(--well-lit), var(--well-edge) 75%);
 }
 .pic img {
   width: 100%;
@@ -5033,7 +4955,7 @@ body:has(.rv-bar) .toasts {
   height: 84%;
 }
 .gallery-tile:hover .pic {
-  background: radial-gradient(circle at 50% 30%, var(--surface-2), var(--g1) 75%);
+  background: radial-gradient(circle at 50% 30%, var(--well-hover), var(--well-edge) 75%);
 }
 .gallery-tile[aria-current] .pic {
   box-shadow:
@@ -5129,7 +5051,7 @@ body:has(.rv-bar) .toasts {
   overflow: hidden;
   border: 0;
   border-radius: 16px;
-  background: radial-gradient(ellipse at 50% 28%, var(--g3), var(--g1) 72%);
+  background: radial-gradient(ellipse at 50% 28%, var(--well-lit), var(--well-edge) 72%);
   cursor: zoom-in;
 }
 .asset-lit img {
@@ -5152,7 +5074,7 @@ body:has(.rv-bar) .toasts {
   height: 300px;
   overflow: hidden;
   border-radius: 16px;
-  background: radial-gradient(ellipse at 50% 28%, var(--g3), var(--g1) 72%);
+  background: radial-gradient(ellipse at 50% 28%, var(--well-lit), var(--well-edge) 72%);
   cursor: grab;
 }
 .mv-stage:active {
@@ -5326,12 +5248,12 @@ body:has(.rv-bar) .toasts {
 .rv-stage.rv-turns {
   align-self: start;
   height: auto;
-  background: var(--g1);
+  background: var(--well-edge);
   color: var(--text);
   user-select: auto;
 }
 .rv-stage.rv-turns .rv-shown {
-  background: var(--g1);
+  background: var(--well-edge);
 }
 .rv-turns .rv-shown:empty {
   display: none;
@@ -5467,7 +5389,7 @@ body:has(.rv-bar) .toasts {
   height: 64px;
   overflow: hidden;
   border-radius: 12px;
-  background: radial-gradient(circle at 50% 30%, var(--g3), var(--g1) 75%);
+  background: radial-gradient(circle at 50% 30%, var(--well-lit), var(--well-edge) 75%);
 }
 .version-preview img {
   width: 100%;
@@ -6158,6 +6080,7 @@ a.line-step:hover b {
   grid-template: minmax(0, 1fr) / minmax(0, 1fr);
   place-items: center;
   height: min(46dvh, 460px);
+  background: var(--well-deep);
 }
 .compare-picture img {
   max-width: 100%;
@@ -6928,7 +6851,7 @@ a.line-step:hover b {
   aspect-ratio: 4 / 3;
   overflow: hidden;
   border-radius: 8px;
-  background: var(--g3);
+  background: var(--well-lit);
 }
 .idea-card.is-draft .idea-face img {
   opacity: 0.72;
@@ -6987,7 +6910,7 @@ a.line-step:hover b {
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
-  color: var(--faint);
+  color: var(--muted);
   font-size: 11px;
 }
 @media (max-width: 760px) {
@@ -7379,6 +7302,7 @@ a.line-step:hover b {
   width: 100%;
   aspect-ratio: 4 / 3;
   border-radius: 8px;
+  background: var(--well-edge);
   object-fit: cover;
 }
 .direction .direction-palette {
@@ -7488,6 +7412,9 @@ a.line-step:hover b {
   border-radius: 7px;
   box-sizing: border-box;
   object-fit: cover;
+}
+.new-asset-ideas img {
+  background: var(--well-hover);
 }
 .new-asset-ideas .idea-words {
   padding: 34px 8px 8px;

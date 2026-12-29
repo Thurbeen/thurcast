@@ -7,9 +7,12 @@ import { tempDir } from "../../core/test/runner/support.ts";
 import { liveStore } from "../../core/test/live-store.ts";
 import { Browser, findChromium, VIEWPORTS, type Viewport } from "./browser.ts";
 import { startDashboard } from "./dashboard-server.ts";
+import { themeColours } from "./theme-support.ts";
 
 const chromium = findChromium();
 const SIZES = VIEWPORTS.filter((v) => v.name === "desktop" || v.name === "phone-360") as Viewport[];
+
+const ACTION = `rgb(${themeColours("dark")("--action").join(", ")})`;
 
 describe("A page whose main action cannot run", {
   skip: chromium ? false : "no Chromium found: set CHROME_BIN to run the browser checks",
@@ -54,7 +57,7 @@ describe("A page whose main action cannot run", {
         approve,
         {
           text: "Approve",
-          coral: "rgb(255, 95, 82)",
+          coral: ACTION,
           disabled: true,
           reason: "The runner is not reachable, so nothing can be decided now.",
           onFirstScreen: true,
@@ -63,7 +66,7 @@ describe("A page whose main action cannot run", {
       );
       assert.equal(
         await browser.evaluate<number>(
-          `[...document.querySelectorAll('#main *')].filter((e) => getComputedStyle(e).backgroundColor === 'rgb(255, 95, 82)').length`,
+          `[...document.querySelectorAll('#main *')].filter((e) => getComputedStyle(e).backgroundColor === '${ACTION}').length`,
         ),
         1,
         `${size.name}: Approve is the only coral control`,
@@ -83,7 +86,7 @@ describe("A page whose main action cannot run", {
       };
     })()`);
     assert.deepEqual(ceiling, {
-      coral: "rgb(255, 95, 82)",
+      coral: ACTION,
       disabled: true,
       reason:
         "Changing it needs an allowed tailnet login or the dashboard secret, and a dashboard config file to write.",

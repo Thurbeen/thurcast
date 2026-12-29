@@ -9,6 +9,7 @@ import { Browser, findChromium, VIEWPORTS, type Viewport } from "./browser.ts";
 import { answer, emptyProject, fileOf, type Side } from "./command-support.ts";
 import { startDashboard } from "./dashboard-server.ts";
 import { bigIdeasStore, MOSTLY_WITHOUT_ASSETS } from "./ideas-store.ts";
+import { contrast, rgbOf } from "./theme-support.ts";
 
 const chromium = findChromium();
 const skip = chromium ? false : "no Chromium found: set CHROME_BIN to run the browser checks";
@@ -70,6 +71,18 @@ describe("the Ideas board of a project whose groups mostly have no asset", { ski
       const height = await browser.evaluate<number>("document.documentElement.scrollHeight");
       assert.ok(height <= before / 3, `${height} px, a third is ${Math.floor(before / 3)} px`);
     });
+
+  test("what an idea gives stays readable while the idea is open", async () => {
+    await browser.viewport(sized("desktop"));
+    await browser.open(ideas, "document.querySelector('.idea-open .idea-takes')");
+    await browser.evaluate("document.querySelector('.idea-open:has(.idea-takes)').click()");
+    await browser.until("document.querySelector('.idea-open[aria-current] .idea-takes')", "the open idea");
+    const [ink, ground] = await browser.evaluate<[string, string]>(`(() => {
+      const card = document.querySelector('.idea-open[aria-current]');
+      return [getComputedStyle(card.querySelector('.idea-takes')).color, getComputedStyle(card).backgroundColor];
+    })()`);
+    assert.ok(contrast(rgbOf(ink), rgbOf(ground)) >= 4.5, `${ink} on ${ground}`);
+  });
 
   test("what an agent does with a command has no control on the board", async () => {
     await browser.viewport(sized("desktop"));

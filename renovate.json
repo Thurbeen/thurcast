@@ -26,6 +26,12 @@
       "description": "bpy ships for one Python version per Blender release; keep requires-python until Blender moves",
       "matchDepTypes": ["requires-python"],
       "allowedVersions": "<3.14"
+    },
+    {
+      "description": "thurbox moves daily and its colours seldom do",
+      "matchDepNames": ["thurbox-website-colours"],
+      "schedule": ["* 0-6 1 * *"],
+      "minimumReleaseAge": null
     }
   ],
   "customManagers": [
@@ -43,6 +49,16 @@
       "matchStrings": ["tool: just@(?<currentValue>[0-9.]+)"],
       "depNameTemplate": "casey/just",
       "datasourceTemplate": "github-releases"
+    },
+    {
+      "customType": "regex",
+      "description": "The thurbox commit the family colours are copied from",
+      "managerFilePatterns": ["/^dashboard/scripts/family-theme\\.ts$/"],
+      "matchStrings": ["commit: \"(?<currentDigest>[0-9a-f]{40})\""],
+      "currentValueTemplate": "main",
+      "depNameTemplate": "thurbox-website-colours",
+      "packageNameTemplate": "https://github.com/Thurbeen/thurbox",
+      "datasourceTemplate": "git-refs"
     }
   ]
 }

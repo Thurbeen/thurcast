@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { after, before, describe, test } from "node:test";
 import { scratchFolder, writePng } from "../../core/test/mesh/shapes.ts";
 import { addBatch, batch, cli, makeWorld, stage, tempDir } from "../../core/test/runner/support.ts";
-import { Browser, findChromium, VIEWPORTS, type Viewport } from "./browser.ts";
+import { Browser, FAILED_MARK, findChromium, VIEWPORTS, type Viewport } from "./browser.ts";
 import { startDashboard } from "./dashboard-server.ts";
 
 const chromium = findChromium();
@@ -26,7 +26,7 @@ const CORAL = `(() => {
   const tone = getComputedStyle(probe).color;
   probe.remove();
   const ownText = (e) => [...e.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim());
-  const wears = (e) => { const s = getComputedStyle(e); return s.backgroundColor === tone || (s.color === tone && ownText(e)) || (s.borderTopColor === tone && parseFloat(s.borderTopWidth) > 0); };
+  const wears = (e) => { if (e.matches(${JSON.stringify(FAILED_MARK)})) return false; const s = getComputedStyle(e); return s.backgroundColor === tone || (s.color === tone && ownText(e)) || (s.borderTopColor === tone && parseFloat(s.borderTopWidth) > 0); };
   const coral = [...document.querySelectorAll("body *")].filter(visible).filter(wears);
   return coral.filter((e) => !coral.some((outer) => outer !== e && outer.contains(e)))
     .map((e) => (e.matches("a, button, summary, input") ? "control " : "") + e.textContent.trim());

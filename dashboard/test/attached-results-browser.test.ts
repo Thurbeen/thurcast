@@ -169,6 +169,11 @@ describe("Assets: a result made under another name on the line of an asset", {
     await browser.key("c");
     await browser.until("document.querySelectorAll('.compare-picture img').length === 2", "the two pictures");
     assert.equal(await browser.evaluate("new URLSearchParams(location.search).get('compare')"), `2-${ORIGIN}`);
+    assert.equal(
+      await browser.evaluate("getComputedStyle(document.querySelector('.compare-picture')).backgroundColor"),
+      "rgb(13, 14, 17)",
+      "the ground of a compared picture keeps its colour",
+    );
   });
 
   test("Detach asks first, and then takes only the link away", async () => {

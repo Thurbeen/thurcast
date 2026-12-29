@@ -79,6 +79,10 @@ Some Python dependencies have advisories with no fixed version: `orjson`, which 
 
 `former-names`, which `lint` runs, fails on a name in `former_names` in the justfile in any tracked file outside `former_name_files`, except where it matches `former_name_tokens`. Those files keep the previous release's names working, or test that they still work. [Deprecations](deprecations.md) lists what they keep and when it goes.
 
+## Family colours
+
+`family-theme`, which `lint` runs, fetches the colours of the thurbox website at the commit pinned in `dashboard/scripts/family-theme.ts` and fails when `dashboard/web/theme/family.css` differs, naming each changed value. `just copy-family-theme` writes the file again. [Look](dashboard.md#look) says what the file is for.
+
 ## Repository settings
 
 No file in the repository sets these; an owner does, under Settings:

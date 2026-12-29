@@ -140,7 +140,7 @@ describe("the Pipeline page's step panel shows what ran, and who is there now", 
       const column = document.querySelector('.workflow-simple .is-gate .stage-col');
       const probe = document.createElement('span');
       document.body.append(probe);
-      probe.style.color = 'var(--g3)';
+      probe.style.color = 'var(--g2)';
       const tone = getComputedStyle(probe).color;
       probe.style.color = 'var(--text)';
       const text = getComputedStyle(probe).color;

@@ -6,7 +6,7 @@ import { after, before, beforeEach, describe, test } from "node:test";
 import { addReference } from "../../core/src/references/library.ts";
 import { animatedGif, flatPng } from "../../core/test/references/pictures.ts";
 import { makeWorld, tempDir } from "../../core/test/runner/support.ts";
-import { Browser, findChromium, VIEWPORTS, type Viewport } from "./browser.ts";
+import { Browser, FAILED_MARK, findChromium, VIEWPORTS, type Viewport } from "./browser.ts";
 import { startDashboard } from "./dashboard-server.ts";
 
 const chromium = findChromium();
@@ -23,7 +23,7 @@ const CORAL = `(() => {
   document.body.append(probe);
   const tone = getComputedStyle(probe).color;
   probe.remove();
-  return [...document.querySelectorAll("body *")].filter(visible).filter((e) => getComputedStyle(e).backgroundColor === tone).map((e) => e.textContent.trim());
+  return [...document.querySelectorAll("body *")].filter(visible).filter((e) => !e.matches(${JSON.stringify(FAILED_MARK)}) && getComputedStyle(e).backgroundColor === tone).map((e) => e.textContent.trim());
 })()`;
 const card = (title: string) =>
   `[...document.querySelectorAll(".idea-card")].find((c) => c.textContent.includes(${JSON.stringify(title)}))`;
