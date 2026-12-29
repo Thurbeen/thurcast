@@ -66,6 +66,19 @@ describe("the design's three fonts ship with the dashboard", {
     }
   });
 
+  test("a page in English asks for no letters of other languages", async () => {
+    await browser.open(`${dashboard.base}/p/demo/activity`, LOADED);
+    await browser.until("document.fonts.status === 'loaded'", "the fonts");
+    const asked = await browser.evaluate<string[]>(
+      "[...new Set(performance.getEntriesByType('resource').map((r) => new URL(r.name).pathname).filter((path) => path.endsWith('.woff2')))].sort()",
+    );
+    assert.ok(asked.includes("/jetbrains-mono.woff2"), asked.join(" "));
+    assert.deepEqual(
+      asked.filter((path) => path.endsWith("-ext.woff2")),
+      [],
+    );
+  });
+
   for (const size of ["laptop", "phone-390"])
     for (const place of PLACES)
       test(`${place}: a title in pixel letters, the rest in the family's two others, none small, ${size}`, async () => {
