@@ -27,6 +27,7 @@ describe("A page whose main action cannot run", {
     writeFileSync(config, JSON.stringify({ projects: [{ id: "demo", name: "Demo", store }] }));
     dashboard = await startDashboard(["--config", config]);
     browser = await Browser.launch(chromium as string);
+    await browser.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: "dark" }] });
   });
 
   after(async () => {

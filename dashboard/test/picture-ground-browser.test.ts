@@ -216,6 +216,7 @@ describe("the ground of a picture or a model is a grey without hue", {
     "the opened asset": `<div class="asset-lit">${LETTER}</div>`,
     "the opened asset, in words": `<div class="asset-lit no-result"><p>No picture</p></div>`,
     "the opened asset, with a way to its model": `<div class="asset-lit no-result"><p><a class="btn ghost" href="#">Show the 3D model</a></p></div>`,
+    "the label of the opened asset": `<button class="asset-lit"><img src="/later.png" alt=""><span class="tag">front</span></button>`,
     "a side of a comparison": `<div class="compare-picture">${LETTER}</div>`,
     "a row of Review": `<span class="rv-row-picture">${ICON}</span>`,
     "a row of Review, with a letter": `<span class="rv-row-picture">${LETTER}</span>`,
@@ -252,7 +253,7 @@ describe("the ground of a picture or a model is a grey without hue", {
         });
         await drawAlone(markup);
         const [ink, ground] = await browser.evaluate<[string, string]>(`(() => {
-        const says = document.querySelector("#alone :is(.pic-blank, p > a, p, i, .ic, .mono)");
+        const says = document.querySelector("#alone :is(.pic-blank, p > a, p, i, .ic, .mono, .tag)");
         const inkOf = says.querySelector("a") ?? says;
         let box = inkOf;
         while (getComputedStyle(box).backgroundColor === "rgba(0, 0, 0, 0)") box = box.parentElement;
