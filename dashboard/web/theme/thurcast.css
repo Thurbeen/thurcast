@@ -13,7 +13,6 @@
   --bg: var(--g0);
   --bg-2: var(--g1);
   --surface: var(--g1);
-  --preview-ground: radial-gradient(circle at 50% 30%, #6b6f78, #2a2d34 75%);
   --surface-2: var(--g2);
   --line: var(--hair);
   --line-2: var(--g3);
@@ -28,11 +27,13 @@
   --moss: var(--family-green);
   --gold: var(--family-yellow);
   --violet: #b98aff;
-  --well-lit: #2a2d34;
-  --well-edge: #15171b;
-  --well-hover: #1d2025;
-  --well-deep: #0d0e11;
-  --well-try: rgba(255, 255, 255, 0.07);
+  --well-picture: #cfcfcf;
+  --well-model: #262626;
+  --well-line: #8a8a8a;
+  --well-ink: #1a1a1a;
+  --well-label: #000;
+  --well-label-ink: #fff;
+  --well-chosen: 0 0 0 2px #fff, 0 0 0 4px #000;
   --state-queued-ink: var(--family-text-secondary);
   --state-queued-fill: transparent;
   --state-queued-line: var(--family-text-secondary);

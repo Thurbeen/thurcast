@@ -171,8 +171,8 @@ describe("Assets: a result made under another name on the line of an asset", {
     assert.equal(await browser.evaluate("new URLSearchParams(location.search).get('compare')"), `2-${ORIGIN}`);
     assert.equal(
       await browser.evaluate("getComputedStyle(document.querySelector('.compare-picture')).backgroundColor"),
-      "rgb(13, 14, 17)",
-      "the ground of a compared picture keeps its colour",
+      "rgb(207, 207, 207)",
+      "the ground of a compared picture is the picture grey",
     );
   });
 

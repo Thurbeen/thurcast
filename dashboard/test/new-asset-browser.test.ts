@@ -98,8 +98,8 @@ describe("a new asset from chosen ideas", {
     assert.deepEqual(await browser.evaluate(TICKED), ["Lagoon"]);
     assert.equal(
       await browser.evaluate("getComputedStyle(document.querySelector('.new-asset-ideas img')).backgroundColor"),
-      "rgb(29, 32, 37)",
-      "the ground of an offered picture keeps its colour",
+      "rgb(207, 207, 207)",
+      "the ground of an offered picture is the picture grey",
     );
 
     await create("Rope coil", "A coil of thick rope");

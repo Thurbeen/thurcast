@@ -434,8 +434,8 @@ describe("the Direction tab", {
     }
     assert.equal(
       await browser.evaluate("getComputedStyle(document.querySelector('.direction-leads img')).backgroundColor"),
-      "rgb(21, 23, 27)",
-      "the ground of a leading picture keeps its colour",
+      "rgb(207, 207, 207)",
+      "the ground of a leading picture is the picture grey",
     );
     await browser.clickAt(`.direction-leads a[href*="${idea.id}"]`);
     await browser.until("document.querySelector('.idea-panel')", "the idea");
