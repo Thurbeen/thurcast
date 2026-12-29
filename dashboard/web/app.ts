@@ -3783,16 +3783,17 @@ function askAboutDecidedSince(held: Held, since: (NotRecorded & DecidedSince)[])
 
 const wasDecidedSince = (image: NotRecorded): image is NotRecorded & DecidedSince => isDecidedSince(image);
 
-function offerToChooseAgain(held: Held, recorded: NotRecorded) {
+function offerToChooseAgain(held: Held, recorded: NotRecorded, lastTry?: string) {
   const { error, ...image } = recorded;
   const images = held.images.filter(({ item }) => tileKey(item) === tileKey(image));
   const close = { label: "Close", icon: "close" as const, run: () => message.remove() };
-  const message = offerAgain(error, "Choose it again", close, async () => {
+  const message = offerAgain(lastTry ? `${error}. Last try: ${lastTry}` : error, "Choose it again", close, async () => {
     const [refused] = await sendHeld({ ...held, click: newClick(), images });
     message.remove();
     if (!refused) toast(`The batch of ${image.asset} has your choice now`);
     else if (wasDecidedSince(refused)) toastUntilClosed(refused.error);
-    else offerToChooseAgain(held, refused.unanswered ? recorded : refused);
+    else if (refused.recorded) offerToChooseAgain(held, refused);
+    else offerToChooseAgain(held, recorded, refused.error);
     await refreshReview().catch(() => undefined);
     render();
   });

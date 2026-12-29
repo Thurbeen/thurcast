@@ -55,7 +55,7 @@ describe("a seed kept on the page whose batch cannot be queued", {
     writeFileSync(picture, markedPng(64, 64));
     const copies = { "seed-1.cutout.png": picture, "seed-2.cutout.png": picture };
     const cutout = stage("cutout", { gate: "owner", params: { files: [], copies } });
-    assert.equal(addBatch(world, batch(world, "cutouts", ["jug", "lamp", "vase"], [cutout])).code, 0);
+    assert.equal(addBatch(world, batch(world, "cutouts", ["jug", "lamp", "vase", "bowl"], [cutout])).code, 0);
     assert.equal(cli(world, "run").code, 0);
     const folder = tempDir("seeds-dashboard");
     const template = join(folder, "batch-b.json");
@@ -91,9 +91,9 @@ describe("a seed kept on the page whose batch cannot be queued", {
     assert.match(said, new RegExp(`seed 2 of ${asset} is recorded, but its batch could not be queued`));
     assert.doesNotMatch(said, /not recorded/i);
     await browser.evaluate(`${toastButton("Choose it again")}.click()`);
-    await browser.until(`!${toastButton("Choose it again")}`, "the offer to go");
+    await browser.until(`${TOASTS}.includes("The batch of ${asset} has your choice now")`, "the answer");
+    assert.equal(await browser.evaluate(`Boolean(${toastButton("Choose it again")})`), false);
     assert.deepEqual([recorded(asset), batchesOf(asset)], [1, 1]);
-    assert.match(await browser.evaluate<string>(TOASTS), new RegExp(`The batch of ${asset} has your choice now`));
   });
 
   test("still says what is recorded when choosing it again does not reach the dashboard", async () => {
@@ -113,6 +113,19 @@ describe("a seed kept on the page whose batch cannot be queued", {
       `window.failed > 0 && ${toastButton("Choose it again")}?.disabled === false`,
       "the offer to stay",
     );
+    assert.match(await browser.evaluate<string>(TOASTS), new RegExp(`seed 2 of ${asset} is recorded`));
+  });
+
+  test("still says what is recorded when the dashboard fails while it is chosen again", async () => {
+    const asset = "bowl";
+    await keepSeedTwoWhileTheQueueIsLocked(asset);
+    await browser.evaluate(`{
+      const real = window.fetch;
+      window.fetch = (url, options) =>
+        options?.method === "POST" ? Promise.resolve(new Response("internal error", { status: 500 })) : real(url, options);
+      ${toastButton("Choose it again")}.click();
+    }`);
+    await browser.until(`${TOASTS}.includes("the dashboard answered 500")`, "the reason");
     assert.match(await browser.evaluate<string>(TOASTS), new RegExp(`seed 2 of ${asset} is recorded`));
   });
 
