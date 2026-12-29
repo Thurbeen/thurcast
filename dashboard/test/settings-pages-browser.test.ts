@@ -16,8 +16,14 @@ const writeJson = (path: string, data: unknown) => {
   writeFileSync(path, JSON.stringify(data));
 };
 
-const MENU = ["Style", "GPU rental", "Projects and storage", "Access and limits"];
-const MENU_PATHS = ["/settings/style", "/settings/rental", "/settings/projects", "/settings/access"];
+const MENU = ["Style", "GPU rental", "Projects and storage", "Access and limits", "Appearance"];
+const MENU_PATHS = [
+  "/settings/style",
+  "/settings/rental",
+  "/settings/projects",
+  "/settings/access",
+  "/settings/appearance",
+];
 const SECRET = "fixture-secret-for-settings-pages";
 const VISIBLE_DIALOG = `document.querySelector("dialog.fleet-dialog[open]")`;
 const CORAL = `(() => {
@@ -34,7 +40,7 @@ const CORAL = `(() => {
     .map((e) => (e.matches("a, button, summary, input") ? "control " : "") + e.tagName + " " + e.textContent.trim().slice(0, 30));
 })()`;
 
-describe("Settings in four pages, in a browser", {
+describe("Settings in five pages, in a browser", {
   skip: chromium ? false : "no Chromium found: set CHROME_BIN to run the browser checks",
 }, () => {
   let root: string;
