@@ -66,6 +66,20 @@ describe("the design's three fonts ship with the dashboard", {
     }
   });
 
+  test("the warning about a forgotten machine breaks between its words only", async () => {
+    await browser.viewport(DESKTOP);
+    await browser.open(`${dashboard.base}/p/demo/activity`, LOADED);
+    const linesOfTheWord = await browser.evaluate<number>(`(() => {
+      const label = [...document.querySelectorAll(".machine-pulse span")].find((e) => e.checkVisibility());
+      label.textContent = "12 forgotten";
+      const word = document.createRange();
+      word.setStart(label.firstChild, 3);
+      word.setEnd(label.firstChild, 12);
+      return word.getClientRects().length;
+    })()`);
+    assert.equal(linesOfTheWord, 1);
+  });
+
   test("a page in English asks for no letters of other languages", async () => {
     await browser.open(`${dashboard.base}/p/demo/activity`, LOADED);
     await browser.until("document.fonts.status === 'loaded'", "the fonts");
@@ -74,7 +88,7 @@ describe("the design's three fonts ship with the dashboard", {
     );
     assert.ok(asked.includes("/jetbrains-mono.woff2"), asked.join(" "));
     assert.deepEqual(
-      asked.filter((path) => path.endsWith("-ext.woff2")),
+      asked.filter((path) => /-(ext|cyrillic|greek)\.woff2$/.test(path)),
       [],
     );
   });

@@ -74,9 +74,10 @@ The files are in `dashboard/web/fonts/`, each font with its SIL Open Font Licens
 | `press-start-2p.woff2` | `@fontsource/press-start-2p` 6.0.0, `latin` |
 | `inter.woff2`, `inter-ext.woff2` | `@fontsource-variable/inter` 6.0.1, `latin` and `latin-ext`, `wght` |
 | `jetbrains-mono.woff2`, `jetbrains-mono-ext.woff2` | `@fontsource-variable/jetbrains-mono` 6.0.1, `latin` and `latin-ext`, `wght` |
+| `inter-cyrillic.woff2`, `inter-greek.woff2` | `@fontsource-variable/inter` 6.0.1, `cyrillic` and `greek`, `wght` |
 | `inter-symbols.woff2`, `jetbrains-mono-symbols.woff2` | Inter 4.1 and JetBrains Mono 2.304, cut to the arrows and marks of the interface |
 
-The browser loads an `-ext` file only when a name on the page needs one of its letters. To draw a new symbol, cut the symbol files again with `pyftsubset <font> --unicodes=<list> --flavor=woff2` and add the symbol to the `unicode-range` in `web/app.css`: the test fails until both hold it.
+The browser loads an `-ext`, Greek or Cyrillic file only when a name on the page needs one of its letters. Other scripts, and Greek or Cyrillic in JetBrains Mono, are drawn in a font of the system. To draw a new symbol, cut the symbol files again with `pyftsubset <font> --unicodes=<list> --flavor=woff2` and add the symbol to the `unicode-range` in `web/app.css`: the test fails until both hold it.
 
 ## Look
 

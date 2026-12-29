@@ -13,7 +13,7 @@ const SMALLEST_TEXT_PX = 12;
 const faces = [...styles.matchAll(/@font-face\s*\{([^}]*)\}/g)].map(([, body]) => ({
   family: /font-family:\s*"?([^";]+)/.exec(body)?.[1],
   file: /url\("\/([^"]+)"\)/.exec(body)?.[1] as string,
-  isExtended: /-ext\.woff2/.test(body),
+  isForOtherLetters: /-(ext|cyrillic|greek)\.woff2/.test(body),
   hasRange: body.includes("unicode-range"),
 }));
 
@@ -38,8 +38,27 @@ describe("the lettering that is built", () => {
     for (const face of faces) assert.ok(face.hasRange, `${face.file} says which letters it holds`);
   });
 
+  test("no rule names a face that is not in the build", () => {
+    const rules = styles.replaceAll(/@font-face\s*\{[^}]*\}/g, "");
+    const named = [...rules.matchAll(/(?:font|font-family|--[a-z]+):[^;{}]*?"([A-Z][A-Za-z0-9 ]+)"/g)].map(
+      ([, face]) => face,
+    );
+    const ownOfTheSystem = new Set(["Segoe UI", "Iowan Old Style"]);
+    const unknown = named.filter((face) => !ownOfTheSystem.has(face) && !faces.some(({ family }) => family === face));
+    assert.deepEqual(unknown, []);
+  });
+
+  test("the letters of a Greek or a Cyrillic name are in a face of the build", () => {
+    for (const letter of "Λάμπα Лампа")
+      if (letter !== " ")
+        assert.ok(
+          ranges.some(([from, to]) => isWithin(letter, from, to)),
+          letter,
+        );
+  });
+
   test("a page in English loads few bytes of fonts", () => {
-    const loaded = weightOf(faces.filter((face) => !face.isExtended).map((face) => face.file));
+    const loaded = weightOf(faces.filter((face) => !face.isForOtherLetters).map((face) => face.file));
     assert.ok(loaded <= MOST_BYTES_OF_A_PAGE_IN_ENGLISH, `${loaded} bytes`);
   });
 
