@@ -1,6 +1,11 @@
 # Thurcast
 
-<img src="brand/icon-animated.svg" width="96" height="96" alt="">
+<picture>
+  <source media="(prefers-reduced-motion: reduce) and (prefers-color-scheme: dark)" srcset="brand/family/mark-dark.svg">
+  <source media="(prefers-reduced-motion: reduce)" srcset="brand/family/mark-light.svg">
+  <source media="(prefers-color-scheme: dark)" srcset="brand/family/mark-animated-dark.svg">
+  <img src="brand/family/mark-animated-light.svg" width="96" height="96" alt="">
+</picture>
 
 **Tell your coding agent what your game needs. Approve the picture. Get a 3D model you can use.**
 
