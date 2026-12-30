@@ -156,7 +156,7 @@ describe("the project switcher, and each project's state kept apart", {
     assert.equal(groups[0]?.[0], "This project · Meadow");
     assert.deepEqual(groups[0]?.[1], ["Style"]);
     assert.equal(groups[1]?.[0], "All projects");
-    assert.deepEqual(groups[1]?.[1], ["GPU rental", "Projects and storage", "Access and limits"]);
+    assert.deepEqual(groups[1]?.[1], ["GPU rental", "Projects and storage", "Access and limits", "Appearance"]);
   });
 
   const places = async () => {
