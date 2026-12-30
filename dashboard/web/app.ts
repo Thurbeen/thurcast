@@ -50,6 +50,7 @@ import {
 } from "./capabilities.ts";
 import { handleRentalAction, initRental, loadRental, rentalBody } from "./rental.ts";
 import { handleSettingsAction, initSettings, type SettingsState, storageErrorPanel } from "./settings.ts";
+import { appearanceBody, chooseScheme } from "./appearance.ts";
 import { type AppSettings, accessBody, projectsBody, styleBody } from "./settings-pages.ts";
 import { choose, controlled, forgetSecret } from "./ask.ts";
 import { combined, estimateNote, estimateText, type RunEstimate, usd } from "./estimate.ts";
@@ -808,10 +809,11 @@ type Route =
   | "settings"
   | "rental"
   | AppPage;
-type AppPage = "projects" | "access" | "style";
+type AppPage = "projects" | "access" | "appearance" | "style";
 const APP_PAGES: Record<AppPage, { path: string; label: string }> = {
   projects: { path: "/settings/projects", label: "Projects and storage" },
   access: { path: "/settings/access", label: "Access and limits" },
+  appearance: { path: "/settings/appearance", label: "Appearance" },
   style: { path: "/settings/style", label: "Style" },
 };
 const isAppPage = (r: Route): r is AppPage => Object.hasOwn(APP_PAGES, r);
@@ -841,6 +843,7 @@ const PAGE: Record<Route, { place: PlaceId; query?: [string, string]; tab?: stri
   rental: { place: "settings" },
   projects: { place: "settings" },
   access: { place: "settings" },
+  appearance: { place: "settings" },
   style: { place: "settings" },
 };
 const ROUTES = Object.keys(PAGE) as Route[];
@@ -1611,6 +1614,8 @@ function patch(region: HTMLElement, html: string) {
   } else again.focus({ preventScroll: true });
 }
 
+window.addEventListener("focus", () => render());
+
 function refreshAgo() {
   for (const el of document.querySelectorAll("[data-ago]"))
     el.textContent = state.lastUpdate ? ago(state.lastUpdate) : "…";
@@ -1669,6 +1674,7 @@ function render() {
             }),
           ),
     access: () => appSettingsView("access", (s) => accessBody(s, projectInAddress(), ROUTE_PATH.rental)),
+    appearance: () => settingsShell("appearance", appearanceBody()),
     style: styleView,
   };
   const r = route();
@@ -3180,6 +3186,7 @@ const APP_SECTIONS: SettingsSection[] = [
   { id: "rental", label: "GPU rental" },
   { id: "projects", label: "Projects and storage" },
   { id: "access", label: "Access and limits" },
+  { id: "appearance", label: "Appearance" },
 ];
 const SETTINGS_ANCHOR_PAGE: Record<string, Route> = { compute: "rental", project: "projects" };
 const EDITOR_ANCHORS = ["step-kinds", "gates", "storage", "limits"];
@@ -4471,6 +4478,10 @@ document.addEventListener("input", (event) => {
 
 document.addEventListener("change", (event) => {
   const target = event.target as HTMLElement;
+  if (target.matches(".scheme-choice input")) {
+    chooseScheme((target as HTMLInputElement).value);
+    return render();
+  }
   const pair = target.matches("#compare-a, #compare-b") && pickedPair();
   if (pair) return navigate(hrefHere({ compare: pair }));
   if (target.id === "finding-kind" || target.id === "asset-kind")

@@ -16,8 +16,14 @@ const writeJson = (path: string, data: unknown) => {
   writeFileSync(path, JSON.stringify(data));
 };
 
-const MENU = ["Style", "GPU rental", "Projects and storage", "Access and limits"];
-const MENU_PATHS = ["/settings/style", "/settings/rental", "/settings/projects", "/settings/access"];
+const MENU = ["Style", "GPU rental", "Projects and storage", "Access and limits", "Appearance"];
+const MENU_PATHS = [
+  "/settings/style",
+  "/settings/rental",
+  "/settings/projects",
+  "/settings/access",
+  "/settings/appearance",
+];
 const SECRET = "fixture-secret-for-settings-pages";
 const VISIBLE_DIALOG = `document.querySelector("dialog.fleet-dialog[open]")`;
 const CORAL = `(() => {
@@ -34,7 +40,7 @@ const CORAL = `(() => {
     .map((e) => (e.matches("a, button, summary, input") ? "control " : "") + e.tagName + " " + e.textContent.trim().slice(0, 30));
 })()`;
 
-describe("Settings in four pages, in a browser", {
+describe("Settings in five pages, in a browser", {
   skip: chromium ? false : "no Chromium found: set CHROME_BIN to run the browser checks",
 }, () => {
   let root: string;
@@ -75,7 +81,7 @@ describe("Settings in four pages, in a browser", {
     rmSync(root, { recursive: true, force: true });
   });
 
-  test("the settings menu lists four pages, each at its own address", async () => {
+  test("the settings menu lists five pages, each at its own address", async () => {
     await browser.open(`${base}/p/orchard/settings`, `document.querySelector('.settings-nav [aria-current="page"]')`);
     const shown = await browser.evaluate<{ labels: string[]; hrefs: string[]; current: string; path: string }>(`({
       labels: [...document.querySelectorAll('.settings-nav a')].map((a) => a.textContent.trim()),

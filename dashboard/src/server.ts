@@ -85,6 +85,7 @@ export const PAGES = [
   "/settings/rental",
   "/settings/projects",
   "/settings/access",
+  "/settings/appearance",
   "/settings/style",
 ];
 

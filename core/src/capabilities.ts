@@ -499,6 +499,10 @@ export const CAPABILITIES: Capability[] = [
     commands: ["settings get"],
     routes: ["GET /api/settings"],
   }),
+  entry("projects.appearance", "projects", "Make the page light, dark, or as the system", {
+    pages: ["/settings/appearance"],
+    limit: "kept in the browser that chose it",
+  }),
   entry("rental.switch", "rental", "Turn GPU rental on or off and set its spending ceiling", {
     pages: ["/settings/rental"],
     file: "_pipeline/settings.json: rentals.enabled, rentals.ceiling, rentals.agentCap",

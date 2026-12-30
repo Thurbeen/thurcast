@@ -283,5 +283,6 @@ root.addEventListener("submit", async (event) => {
 });
 
 const intro = document.getElementById("intro") as HTMLElement;
-intro.innerHTML = `<picture><source media="(prefers-color-scheme: light)" srcset="/mark-animated-light.svg"><img class="welcome-logo" src="/mark-animated-dark.svg" width="96" height="96" alt=""></picture><h1>${esc(PITCH.title)}</h1><p class="muted">${esc(PITCH.body)}</p>`;
+intro.innerHTML = `<picture><source data-of="light" media="(prefers-color-scheme: light)" srcset="/mark-animated-light.svg"><img class="welcome-logo" src="/mark-animated-dark.svg" width="96" height="96" alt=""></picture><h1>${esc(PITCH.title)}</h1><p class="muted">${esc(PITCH.body)}</p>`;
+document.dispatchEvent(new Event("scheme-chosen"));
 load();

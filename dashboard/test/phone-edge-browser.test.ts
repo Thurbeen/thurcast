@@ -21,6 +21,7 @@ const PAGES = [
   "/settings/rental",
   "/settings/projects",
   "/settings/access",
+  "/settings/appearance",
 ];
 
 const pastTheRightEdge = (width: number) => `(() => {
