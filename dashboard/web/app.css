@@ -884,6 +884,9 @@ a.card:hover {
 a.btn:not(.approve, .reject) {
   color: var(--link);
 }
+a.btn:is(.approve, .reject) {
+  text-decoration: none;
+}
 .btn:hover:not(:disabled) {
   filter: brightness(1.12);
 }
@@ -3397,6 +3400,13 @@ div.stage-col {
 }
 .welcome-intro p {
   margin: 0;
+}
+.message {
+  box-sizing: border-box;
+  min-height: 100dvh;
+}
+.message .btn {
+  margin-top: 24px;
 }
 .start-states {
   display: flex;

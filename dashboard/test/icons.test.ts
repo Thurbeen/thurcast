@@ -47,8 +47,8 @@ test("brand/ holds the family's logo and the program that exports it, nothing el
   assert.deepEqual(readdirSync(join(DASHBOARD, "..", "brand")).sort(), ["family", "icons.ts"]);
 });
 
-test("every icon the dashboard and the setup page link is in the build", () => {
-  for (const page of ["index.html", "welcome.html"]) {
+test("every icon a page links is in the build", () => {
+  for (const page of ["index.html", "welcome.html", "message.html"]) {
     const html = readFileSync(join(DIST, page), "utf8");
     const icons = [...html.matchAll(/<link rel="(?:icon|apple-touch-icon)" href="\/([^"]+)"/g)].map(([, file]) => file);
     assert.ok(icons.includes("icon.svg"), page);

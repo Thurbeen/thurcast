@@ -120,6 +120,45 @@ function send(
   res.end(body);
 }
 
+type Message = { status: number; title: string; text: string; link?: { to: string; label: string } };
+
+const TO_THE_DASHBOARD = { to: "/", label: "Go to the dashboard" };
+const NOTHING_HERE: Message = {
+  status: 404,
+  title: "Nothing here",
+  text: "The dashboard has no page at this address.",
+  link: TO_THE_DASHBOARD,
+};
+const NO_SUCH_PROJECT: Message = {
+  status: 404,
+  title: "No such project",
+  text: "The dashboard knows no project by this name.",
+  link: TO_THE_DASHBOARD,
+};
+const NO_PROJECT_YET: Message = {
+  status: 404,
+  title: "No project yet",
+  text: "Create the first one at /welcome.",
+  link: { to: "/welcome", label: "Set up Thurcast" },
+};
+const FAILED: Message = {
+  status: 500,
+  title: "Something broke",
+  text: "The dashboard failed on this request. Its log says why.",
+  link: TO_THE_DASHBOARD,
+};
+
+function sendMessage(req: IncomingMessage, res: ServerResponse, { status, title, text, link }: Message) {
+  const template = join(DIST, "message.html");
+  if (!req.headers.accept?.includes("text/html") || !existsSync(template))
+    return send(res, status, "text/plain", `${title}: ${text}`);
+  const page = readFileSync(template, "utf8")
+    .replaceAll("{{title}}", title)
+    .replace("{{text}}", text)
+    .replace("{{link}}", link ? `<a class="btn approve" href="${link.to}">${link.label}</a>` : "");
+  return send(res, status, "text/html; charset=utf-8", page);
+}
+
 const sendJson = (res: ServerResponse, status: number, data: unknown) =>
   send(res, status, "application/json; charset=utf-8", JSON.stringify(data));
 
@@ -581,10 +620,10 @@ export function serve(load: () => Dashboard | undefined, configFile: string, nam
       if (projects) return await projects(req, res);
       if (pathname === "/") return send(res, 302, "text/plain", "moved", { Location: "/welcome" });
       if (req.method === "GET" && sendStatic(res, pathname)) return;
-      send(res, 404, "text/plain", "no project yet: create one at /welcome");
+      sendMessage(req, res, NO_PROJECT_YET);
     } catch (error) {
       console.error(error);
-      if (!res.headersSent) send(res, 500, "text/plain", "internal error");
+      if (!res.headersSent) sendMessage(req, res, FAILED);
     }
   };
 }
@@ -608,7 +647,7 @@ export function handler(dashboard: Dashboard, names: Set<string>, port: number) 
       return send(res, 421, "text/plain", "unknown host name: add it with --allowed-host");
     const scoped = PROJECT_PATH.exec(url.pathname);
     const config = scoped ? dashboard.projects.find((project) => project.id === scoped[1]) : first;
-    if (!config) return send(res, 404, "text/plain", "no such project");
+    if (!config) return sendMessage(req, res, NO_SUCH_PROJECT);
     const path = scoped ? (scoped[2] ?? "/") : url.pathname;
     if (req.method === "POST") beforeAnswering(res, () => storeWritten(config));
     const scope: Scope = { dashboard, config, env: process.env, agentTask: agentTaskOf(req) };
@@ -747,10 +786,10 @@ export function handler(dashboard: Dashboard, names: Set<string>, port: number) 
           : await sendThumbnail(config, req, res, file, width);
       }
       if (sendStatic(res, path)) return;
-      send(res, 404, "text/plain", "not found");
+      sendMessage(req, res, NOTHING_HERE);
     } catch (error) {
       console.error(error);
-      if (!res.headersSent) send(res, 500, "text/plain", "internal error");
+      if (!res.headersSent) sendMessage(req, res, FAILED);
     }
   };
 }

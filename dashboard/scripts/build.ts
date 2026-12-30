@@ -19,12 +19,13 @@ const symbols = [...new Set([...Object.values(ICONS), ...Object.values(RESULT_IC
 });
 writeFileSync(join(dist, "icons.svg"), `<svg xmlns="http://www.w3.org/2000/svg">${symbols.join("")}</svg>\n`);
 copyFileSync(join(lucide, "LICENSE"), join(dist, "icons.LICENSE.txt"));
-for (const file of ["index.html", "welcome.html"]) copyFileSync(join(root, "web", file), join(dist, file));
+for (const file of ["index.html", "welcome.html", "message.html"])
+  copyFileSync(join(root, "web", file), join(dist, file));
 const STYLES = ["theme/family.css", "theme/thurcast.css", "app.css"];
 writeFileSync(join(dist, "app.css"), STYLES.map((file) => readFileSync(join(root, "web", file), "utf8")).join("\n"));
 for (const file of readdirSync(join(root, "web", "fonts")))
   copyFileSync(join(root, "web", "fonts", file), join(dist, file));
-for (const file of ["icon.svg", "mark-animated-dark.svg", "mark-animated-light.svg"])
+for (const file of ["icon.svg", "mark-dark.svg", "mark-light.svg", "mark-animated-dark.svg", "mark-animated-light.svg"])
   copyFileSync(join(FAMILY, file), join(dist, file));
 exportIcons(join(root, "node_modules", ".bin", "tauri"), dist, ICON_SIZES.dashboard);
 const three = join(root, "node_modules", "three");

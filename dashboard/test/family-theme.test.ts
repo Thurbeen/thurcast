@@ -74,7 +74,7 @@ for (const scheme of ["dark", "light"] as const)
     });
 
     test("the page heads name the colour of the ground", () => {
-      for (const page of ["index.html", "welcome.html"]) {
+      for (const page of ["index.html", "welcome.html", "message.html"]) {
         const named =
           new RegExp(`name="theme-color" content="#([0-9a-f]{6})" media="\\(prefers-color-scheme: ${scheme}\\)"`).exec(
             readWeb(page),
