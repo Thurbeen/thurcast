@@ -34,6 +34,7 @@ const READY: Record<string, string> = {
   "/settings": "document.querySelector('.settings-nav [aria-current=\"page\"]')",
   "/settings/projects": "document.querySelector('.project-row')",
   "/settings/access": "document.querySelector('.pf-page')",
+  "/settings/appearance": "document.querySelector('.scheme-choice')",
   "/settings/style": "document.querySelector('.swatch')",
 };
 const ROUTES = Object.keys(READY);
@@ -345,7 +346,7 @@ describe("thurcast dashboard in a browser", {
     browser.evaluate<string[]>(`(() => {
     const visible = ${VISIBLE}; const name = ${NAME};
     return [...document.querySelectorAll("a, button, select, summary, textarea, input")].filter(visible).filter((e) => !e.closest("main p, main li, main dd, main .pf-note, main .pf-fact small") || e.matches("button, input, select"))
-      .map((e) => { const r = e.getBoundingClientRect(); return { n: name(e), w: Math.round(r.width), h: Math.round(r.height) }; })
+      .map((e) => { const target = (e.matches("[type=radio], [type=checkbox]") && e.closest("label")) || e; const r = target.getBoundingClientRect(); return { n: name(e), w: Math.round(r.width), h: Math.round(r.height) }; })
       .filter((x) => x.w < ${MIN_TOUCH_TARGET} || x.h < ${MIN_TOUCH_TARGET}).map((x) => x.n + " " + x.w + "x" + x.h);
   })()`);
 
