@@ -7,8 +7,11 @@ use std::time::{Duration, Instant};
 
 mod compat;
 
-use tauri::{Manager, RunEvent, WebviewUrl, WebviewWindowBuilder};
+use tauri::window::Color;
+use tauri::{Manager, RunEvent, Theme, WebviewUrl, WebviewWindowBuilder};
 
+const DARK_GROUND: Color = Color(0x15, 0x12, 0x0f, 0xff);
+const LIGHT_GROUND: Color = Color(0xf6, 0xf1, 0xea, 0xff);
 const SERVER_START_TIMEOUT: Duration = Duration::from_secs(20);
 const SERVER_STOP_GRACE: Duration = Duration::from_secs(5);
 const LAUNCH_TOKEN_ENV: &str = "THURCAST_APP_TOKEN";
@@ -101,9 +104,10 @@ fn main() {
             let server_url: tauri::Url = url.parse()?;
             let server_origin = server_url.origin();
             let origin = server_origin.ascii_serialization();
-            WebviewWindowBuilder::new(app, "main", WebviewUrl::External(server_url))
+            let window = WebviewWindowBuilder::new(app, "main", WebviewUrl::External(server_url))
                 .title(title)
                 .inner_size(1280.0, 860.0)
+                .background_color(DARK_GROUND)
                 .on_document_title_changed(|window, title| {
                     let _ = window.set_title(&title);
                 })
@@ -112,6 +116,9 @@ fn main() {
                     "if (location.origin === {origin:?}) {{ try {{ sessionStorage.setItem({FLEET_SECRET_STORAGE_KEY:?}, {token:?}); }} catch {{}} }}"
                 ))
                 .build()?;
+            if window.theme()? == Theme::Light {
+                window.set_background_color(Some(LIGHT_GROUND))?;
+            }
             Ok(())
         })
         .build(tauri::generate_context!())

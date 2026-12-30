@@ -66,12 +66,16 @@
   --state-failed-fill: transparent;
   --state-failed-line: var(--family-accent);
   --state-failed-mark: "!";
-  --radius: 12px;
+  --round: 50%;
+  --shade: rgb(0 0 0 / 0.25);
+  --backdrop: rgb(0 0 0 / 0.6);
   --shadow: 0 10px 30px light-dark(rgba(60, 40, 20, 0.2), rgba(0, 0, 0, 0.45));
   --serif: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
   --sans: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --mono: "JetBrains Mono", ui-monospace, Menlo, monospace;
-  --display: "Bricolage Grotesque", "Arial Narrow", var(--sans);
+  --display: var(--mono);
+  --title: "Press Start 2P", var(--mono);
+  --title-size: clamp(18px, 2.4vw, 30px);
   --body: "Inter", var(--sans);
   --action: var(--coral);
   --action-ink: var(--coral-ink);
@@ -91,4 +95,10 @@
   --safe-bottom: env(safe-area-inset-bottom, 0px);
   --safe-left: env(safe-area-inset-left, 0px);
   --bar-total: calc(var(--bar-h) + var(--safe-top));
+}
+:root[data-scheme="dark"] {
+  color-scheme: dark;
+}
+:root[data-scheme="light"] {
+  color-scheme: light;
 }

@@ -138,7 +138,7 @@ describe("the left menu, its six places and the Review inbox", {
   });
 
   test("no label on any page says lane, workflow or column: each is a stage", async () => {
-    const settings = ["style", "rental", "projects", "access"];
+    const settings = ["style", "rental", "projects", "access", "appearance"];
     const paths = [...PLACES.map(([, path]) => path), ...settings.map((name) => `/settings/${name}`)];
     const words = `(() => [document.title, document.body.innerText, ...[...document.querySelectorAll('[aria-label], [title], [placeholder]')].flatMap((el) => [el.getAttribute('aria-label'), el.getAttribute('title'), el.getAttribute('placeholder')])].filter(Boolean).join("\\n").split("\\n").filter((line) => /\\b(lanes?|workflows?|columns?)\\b/i.test(line) && !/\\b(GET|POST) /.test(line)))()`;
     for (const path of paths) {

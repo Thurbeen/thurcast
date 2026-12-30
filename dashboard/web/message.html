@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#15120f" media="(prefers-color-scheme: dark)" data-of="dark">
+<meta name="theme-color" content="#f6f1ea" media="(prefers-color-scheme: light)" data-of="light">
+<script src="/scheme.js"></script>
+<title>{{title}}</title>
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/app.css">
+</head>
+<body>
+<main class="welcome-intro message">
+<picture><source data-of="light" media="(prefers-color-scheme: light)" srcset="/mark-light.svg"><img class="welcome-logo" src="/mark-dark.svg" width="96" height="96" alt=""></picture>
+<h1>{{title}}</h1>
+<p>{{text}}</p>
+{{link}}
+</main>
+</body>
+</html>

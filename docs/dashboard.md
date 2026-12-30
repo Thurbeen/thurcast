@@ -65,13 +65,29 @@ A `projects` list makes one dashboard for several stores. Each entry takes the k
 
 ## Fonts
 
-The page sets its titles in Bricolage Grotesque, its text in Inter and its numbers and paths in JetBrains Mono. The dashboard serves all three itself, so the browser and the desktop app draw the same type without a network. They are in `dashboard/web/fonts/`, each with its SIL Open Font License, and the build copies them to `dist/`: Inter 4.1 and Bricolage Grotesque 1.001 as variable fonts, and JetBrains Mono 2.304 in regular and bold. Bricolage Grotesque has no tagged release upstream, so its woff2 is converted from the file in the Google Fonts repository (`ofl/bricolagegrotesque`). To update one, take the woff2 and the licence from the font's latest release and keep the file names.
+The page sets its title in Press Start 2P, its headings, numbers and paths in JetBrains Mono, and its text in Inter, as the thurbox website does. No text is under 12 px, and only a page's title is in pixel letters. The dashboard serves all three itself, so the browser and the desktop app draw the same type without a network. A page in English loads about 107 kB of fonts, and `dashboard/test/fonts.test.ts` holds the limit.
+
+The files are in `dashboard/web/fonts/`, each font with its SIL Open Font License, and the build copies them to `dist/`:
+
+| File | Taken from |
+| --- | --- |
+| `press-start-2p.woff2` | `@fontsource/press-start-2p` 6.0.0, `latin` |
+| `inter.woff2`, `inter-ext.woff2` | `@fontsource-variable/inter` 6.0.1, `latin` and `latin-ext`, `wght` |
+| `jetbrains-mono.woff2`, `jetbrains-mono-ext.woff2` | `@fontsource-variable/jetbrains-mono` 6.0.1, `latin` and `latin-ext`, `wght` |
+| `inter-cyrillic.woff2`, `inter-greek.woff2` | `@fontsource-variable/inter` 6.0.1, `cyrillic` and `greek`, `wght` |
+| `inter-symbols.woff2`, `jetbrains-mono-symbols.woff2` | Inter 4.1 and JetBrains Mono 2.304, cut to the arrows and marks of the interface |
+
+The browser loads an `-ext`, Greek or Cyrillic file only when a name on the page needs one of its letters. Other scripts, and Greek or Cyrillic in JetBrains Mono, are drawn in a font of the system. To draw a new symbol, cut the symbol files again with `pyftsubset <font> --unicodes=<list> --flavor=woff2` and add the symbol to the `unicode-range` in `web/app.css`: the test fails until both hold it.
 
 ## Look
 
 The colours are those of the thurbox website. `dashboard/web/theme/family.css` holds the ones in use, dark and light, and nobody edits it: `just copy-family-theme` writes it from one pinned commit of thurbox (`SOURCE` in `dashboard/scripts/family-theme.ts`), and `just lint` fails when the two differ. Renovate moves the pin once a month. When a colour changed, that pull request fails and lists the old and the new value: run `just copy-family-theme` on it to take them. `theme/thurcast.css` gives those colours the names the pages use and adds what only Thurcast has, and the build joins both with `app.css`. The pages need a browser that knows `light-dark()`: Chrome 123, Firefox 120, Safari 17.5 or later.
 
-The page follows the system: near-black or cream, with a faint red at the top. Red (`--coral`) is the colour of the page's headings, of the marks of the current place, of the line under the header and of the one main action. A failure is red too, always with a word or a mark beside it. Green is for links, for focus and for what is done; amber for what waits for you. Every page holds exactly one red control at rest, except two tabs of Ideas, which have none because an agent changes them: a board that holds ideas, and a direction in force with no proposal. When the action cannot run, it stays red, disabled, with the reason beside it. A project's own colour shows only in the small chip beside its name. `app.css` names colours by token, so both schemes work: `test/family-look-browser.test.ts` checks the family's colours and the contrast of every text on eight pages, dark and light. The ground of a picture is one grey, `#cfcfcf`, and that of a model `#262626`: no hue, the same in every scheme, so the page never changes how an asset's colours look. Nothing with a colour, a glow or less than full opacity lies on a picture: its labels are white on black, and the chosen one has a white and a black ring. `test/picture-ground-browser.test.ts` reads the pixels. Three motions, all stopped under `prefers-reduced-motion`: what waits for you breathes, an asset turns under the pointer and a decision stamps. Review at zero and a project with no asset each draw one sentence and one button (`dashboard/web/empty-state.ts`).
+Everything has square corners. Only small round marks and the dial of a share are round (`--round`), and the mark of a gate is a square, on its tip on Pipeline. Every colour and that one corner come from `web/theme/`: `dashboard/test/shapes.test.ts` fails on a colour or another corner in `web/app.css`.
+
+An address with no page, an unknown project, a dashboard with no project and a failed request answer a browser with `web/message.html`, in the same look. A program that does not ask for HTML gets one line of text, and so does an unknown host name.
+
+The page follows the system unless a person chose otherwise in Settings › Appearance: near-black or cream, with a faint red at the top. Red (`--coral`) is the colour of the page's headings, of the marks of the current place, of the line under the header and of the one main action. A failure is red too, always with a word or a mark beside it. Green is for links, for focus and for what is done; amber for what waits for you. Every page holds exactly one red control at rest, except two tabs of Ideas, which have none because an agent changes them: a board that holds ideas, and a direction in force with no proposal. When the action cannot run, it stays red, disabled, with the reason beside it. A project's own colour shows only in the small chip beside its name. `app.css` names colours by token, so both schemes work: `test/family-look-browser.test.ts` checks the family's colours and the contrast of every text on eight pages, dark and light. The ground of a picture is one grey, `#cfcfcf`, and that of a model `#262626`: no hue, the same in every scheme, so the page never changes how an asset's colours look. Nothing with a colour, a glow or less than full opacity lies on a picture: its labels are white on black, and the chosen one has a white and a black ring. `test/picture-ground-browser.test.ts` reads the pixels. Three motions, all stopped under `prefers-reduced-motion`: what waits for you breathes, an asset turns under the pointer and a decision stamps. Review at zero and a project with no asset each draw one sentence and one button (`dashboard/web/empty-state.ts`).
 
 ## Words
 
@@ -270,7 +286,9 @@ No step is required: assets can be created without an idea or a direction. Creat
 
 ## Settings
 
-Settings has four pages: Style for the project, then GPU rental, Projects and storage, and Access and limits for every project. The project's store and bulk folders are on Projects and storage.
+Settings has five pages: Style for the project, then GPU rental, Projects and storage, Access and limits, and Appearance for every project. The project's store and bulk folders are on Projects and storage.
+
+Appearance (`/settings/appearance`) makes the page light, dark, or as the system. The choice is a cookie of the browser named `scheme`, so it holds on another port too: the desktop app takes a new port at each start. `web/scheme.ts` reads it before the page is drawn. The desktop app's empty window follows the system, not the choice, until the page is drawn.
 
 Access and limits (`/settings/access`) shows who may act, whether renting is on and up to what ceiling, the agent cap, and the audit file with the rate limit. It changes nothing itself: renting is changed on GPU rental, the agent cap with `thurcast rental agent-cap USD`, and the rest in the config.
 
