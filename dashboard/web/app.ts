@@ -119,6 +119,7 @@ import {
 } from "./version-row.ts";
 import { NEXT_ON_OTHERS } from "./labels.ts";
 import { closeCurrentWords, currentInBar, initMakeCurrent, mayBecomeCurrent } from "./make-current.ts";
+import { closingOf, initCloseFinding } from "./close-finding.ts";
 import { stagePanel } from "./stage-panel.ts";
 import { dockGrid, focusedInGrid, gridBar, IN_GAME_SIZES, type TilePicture } from "./review-grid.ts";
 import { type DecidedToo, tooInFull, tooInShort, tooInTotal, tooOnATile } from "./decides-too.ts";
@@ -313,6 +314,7 @@ type Finding = {
   what?: string;
   fix?: string;
   open: boolean;
+  closed_at?: string;
   image?: string;
   redraw?: { round: string; prompt?: string; promptSource?: string; image?: string };
 };
@@ -1996,6 +1998,7 @@ function findingCard(x: Finding): string {
       <p class="what">${esc((x.what ?? "no description in the findings file").replace(/\.$/, ""))}.</p>
       <dl class="kv"><dt>requested change</dt><dd>${esc(x.fix ?? "none recorded")}</dd><dt>redraw</dt><dd>${redraw}</dd></dl>
       ${x.redraw?.prompt ? `<details class="prompt"><summary>${icon("prompt", "sm")} Prompt used <span class="mono">${esc(x.redraw.promptSource)}</span></summary><p>${esc(x.redraw.prompt)}</p></details>` : x.redraw ? `<p class="mono">no prompt found for this round in the manifests</p>` : ""}
+      ${closingOf(x)}
     </div></article></details>`;
 }
 
@@ -4893,6 +4896,12 @@ initAttached({
     if (galleryAsset() === asset && filters().get("attached") === origin) navigate(hrefHere({ attached: null }));
   },
   refresh: () => loadAssetVersions(true),
+});
+initCloseFinding({
+  toast,
+  render,
+  refresh: () => load(true),
+  findingWith: (id) => state.findings?.find((finding) => finding.id === id),
 });
 initRental({ base: BASE, toast, refresh: render });
 initCapabilities({ base: BASE, toast, render });

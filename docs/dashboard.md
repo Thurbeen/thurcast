@@ -395,6 +395,14 @@ The latest entry for an asset and round decides. A comment is written first with
 
 The page sends each decision with an id made at the click, in the `Decision-Id` header. A repeat of that id gets the first answer and records nothing. Two clicks are two decisions, also with the same words.
 
+### Close a QA finding
+
+Activity › Findings lists what the QA agent wrote in `qa.findings`. An open finding has **Close this finding…**; the page asks once more, and a closed finding says that you closed it and on which day. It then no longer holds the images back from review, and no longer fails the QA gate.
+
+- Only a person closes a finding, on the page. There is no command, and `POST /p/<project>/api/findings/close` refuses a Fleet Task and any call from outside the page. It needs a caller that [may act](#who-may-act).
+- The record is `_pipeline/closed-findings.json` in the store: the finding as it was shown, `closed_by` (`owner`) and `closed_at`. The QA agent's file is never written.
+- A closing holds for the finding as it was read: same `id`, `asset`, `view`, `round`, `pass` and `what`. When QA raises it again in a later pass, or words it otherwise, it is open again. A finding that changed since the page showed it is refused.
+
 ### A decision made elsewhere since the page was opened
 
 A decision names the one it follows, so a page opened before another decision cannot overrule it by accident:

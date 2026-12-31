@@ -103,7 +103,7 @@ export function forgetTheQuestion() {
 }
 
 export async function sendChange<Answer extends object>(
-  route: "asset-current" | "asset-detach",
+  route: "asset-current" | "asset-detach" | "findings/close",
   body: object,
 ): Promise<Answer | { problem: string; isDecidedSince?: boolean }> {
   const res = await controlled(`${page.base}/api/${route}`, { body }).catch(() => undefined);
