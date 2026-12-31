@@ -256,7 +256,8 @@ export const CAPABILITIES: Capability[] = [
   entry("review.palette", "review", "See the colour palette and where each accent is used", {
     pages: ["/settings/style"],
     routes: ["GET /api/palette"],
-    limit: "nothing is changed here: the direction changes the colours, through the chat",
+    limit:
+      "for reading only: these are the colours of the dashboard config; the direction in force sets the colours of new assets and changes nothing here",
   }),
   entry("assets.ideas", "assets", "Collect images, GIFs, assets and written ideas as drafts, in groups", {
     pages: ["/ideas"],

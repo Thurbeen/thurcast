@@ -272,6 +272,10 @@ describe("Style, GPU rental and Projects and storage: read first, edit on reques
       await browser.evaluate<number>("document.querySelectorAll('.style-page :is(input, select, textarea)').length"),
       0,
     );
+    assert.match(
+      await browser.evaluate<string>("document.querySelector('.style-palette').textContent"),
+      /From the dashboard config\. New assets take their colours from the direction in force\./,
+    );
     await browser.evaluate(`document.querySelector('.style-page .set-head a').click()`);
     await browser.until(
       `location.pathname.endsWith("/ideas") && new URLSearchParams(location.search).get("tab") === "direction"`,

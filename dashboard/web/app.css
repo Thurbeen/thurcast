@@ -112,8 +112,7 @@ button {
   color: inherit;
   -webkit-tap-highlight-color: transparent;
 }
-:where(button, input, select, textarea),
-::-webkit-color-swatch {
+:where(button, input, select, textarea) {
   border-radius: 0;
 }
 img {
@@ -976,15 +975,6 @@ select {
   padding: 4px 10px;
   font-size: 12px;
 }
-input[type="color"] {
-  width: 34px;
-  height: 30px;
-  padding: 0;
-  border: 1px solid var(--field-line);
-  background: none;
-  cursor: pointer;
-  flex: none;
-}
 
 .stepper {
   display: flex;
@@ -1838,8 +1828,7 @@ details.rules ul {
   font: 600 16px / 1.32 var(--display);
   flex-wrap: wrap;
 }
-.main > .card,
-.main > .accents + .card {
+.main > .card {
   margin-top: var(--gap);
 }
 .spark {
@@ -1917,10 +1906,6 @@ details.rules ul {
   input[type="text"],
   input:not([type]) {
     min-height: 44px;
-  }
-  input[type="color"] {
-    width: 44px;
-    height: 44px;
   }
   .btn {
     min-height: 48px;

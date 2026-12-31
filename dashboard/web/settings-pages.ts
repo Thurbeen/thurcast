@@ -109,6 +109,7 @@ function stylePalette(style: StylePage): string {
   if (!style.colours)
     return `<div class="set-panel style-palette"><h3 class="set-label">Palette</h3><p class="dim">No palette in the dashboard config.</p></div>`;
   return `<div class="set-panel style-palette"><h3 class="set-label">Palette</h3>${swatches(style.colours, "colour")}
+<p class="dim">From the dashboard config. New assets take their colours from the direction in force.</p>
 <h3 class="set-label">Glowing accents</h3>${style.accents.length ? swatches(style.accents, "accent") : `<p class="dim">None yet.</p>`}
 <details class="fold style-names" data-fold="styleNamesOpen"${style.namesOpen ? " open" : ""}><summary class="btn">Names and uses</summary><div id="palette">${style.palette}</div></details></div>`;
 }

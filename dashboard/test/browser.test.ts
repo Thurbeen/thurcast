@@ -259,7 +259,6 @@ function buildFixture(root: string): string {
         { name: "lilac violet", hex: "#a64dff" },
       ],
       assign: "crc32",
-      notify: [],
     },
     device: { sample_seconds: 1, nvidia_smi: ["nvidia-smi-is-not-installed-here"] },
   });
