@@ -84,11 +84,12 @@ const detach = (scope: Scope, link: Link, said: Said): Promise<Detached & WordsN
       asset,
       before.filter((each) => !isNamed(each)),
     );
+    const detached = gone.map((each) => each.version);
     return {
       asset,
       from,
-      detached: gone.map((each) => each.version),
-      ...recordWords(store, said, { decision: "asset detach", named: [asset, from] }),
+      detached,
+      ...recordWords(store, said, { decision: "asset detach", named: [asset, from], versions: detached }),
     };
   });
 

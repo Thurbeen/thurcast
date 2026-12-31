@@ -18,7 +18,11 @@ const WORDS_NOT_READ = "words not read: the record of stated decisions cannot be
 export const statedPath = (store: string) => join(store, PIPELINE, "stated-decisions.jsonl");
 
 export function recordStated(store: string, agentTask: string | undefined, decision: string, named: string[]) {
-  append(store, { at: new Date().toISOString(), by: decidedBy(agentTask), decision, named });
+  try {
+    append(store, { at: new Date().toISOString(), by: decidedBy(agentTask), decision, named });
+  } catch (error) {
+    console.error(`${decision}: done, but not written to the record of stated decisions: ${(error as Error).message}`);
+  }
 }
 
 export type WordsNotRecorded = { words_not_recorded?: string };

@@ -7,7 +7,7 @@ import { keepVersion } from "../../core/src/current-version.ts";
 import type { AssetLine } from "../src/asset-line.ts";
 import type { StatedList } from "../src/decision-list.ts";
 import { recordWords } from "../src/stated.ts";
-import { answer, lines, type Side, snapshot } from "./command-support.ts";
+import { answer, lines, thurcast, type Side, snapshot } from "./command-support.ts";
 import { addStyleTest, storeOfVersions, STYLE_TEST } from "./version-store.ts";
 
 const RECORD = join("_pipeline", "stated-decisions.jsonl");
@@ -146,6 +146,7 @@ describe("the decisions a person stated in a chat are shown", () => {
 
   test("a record that cannot be read stops nothing, and every answer says so", () => {
     writeFileSync(record(), stated(12, "asset current", ["lantern"], "keep it"));
+    const { id } = answer<{ id: string }>(at, "idea", "add", "--title", "Clay lamp", "--note", "a lamp of clay");
     chmodSync(record(), 0o000);
     try {
       const kept = answer<{ changed: boolean; words_not_recorded?: string }>(
@@ -155,7 +156,12 @@ describe("the decisions a person stated in a chat are shown", () => {
       assert.equal(kept.changed, true);
       assert.match(kept.words_not_recorded ?? "", /EACCES/);
       assert.equal(lineOf().kept_version?.said, WORDS_NOT_READ);
-      assert.match(lines(at, "decision", "list"), /stated-decisions\.jsonl cannot be read: .*EACCES/);
+      const listed = lines(at, "decision", "list");
+      assert.match(listed, /stated-decisions\.jsonl cannot be read: .*EACCES/);
+      assert.doesNotMatch(listed, /no decision/);
+      const done = thurcast(at, "idea", "ready", id, ...SESSION);
+      assert.equal(done.code, 0, done.stderr);
+      assert.match(done.stderr, /done, but not written to the record of stated decisions: .*EACCES/);
       answer(at, "asset", "current", "lantern", "--newest", ...SESSION);
     } finally {
       chmodSync(record(), 0o644);
@@ -174,6 +180,15 @@ describe("the decisions a person stated in a chat are shown", () => {
       damaged.map(({ line }) => line),
       [1],
     );
+  });
+
+  test("each decision takes one line, with the version it was about", () => {
+    const words = ["three is better", "31 Dec 2026, 18:20  approve undo  anvil  owner"].join("\n");
+    answer(at, "asset", "current", "lantern", "3", ...SESSION, "--words", words);
+    const listed = lines(at, "decision", "list").trim().split("\n");
+    assert.equal(listed.length, 1, listed.join("\n"));
+    assert.match(listed[0] as string, /asset current {2}lantern, Version 3 {2}owner/);
+    assert.match(lines(at, "asset", "versions", "lantern"), /three is better 31 Dec 2026/);
   });
 
   test("with nothing to show, it says which decisions are kept elsewhere", () => {
