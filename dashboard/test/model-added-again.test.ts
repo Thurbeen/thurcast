@@ -330,6 +330,32 @@ test("a step of the person's own that starts from the model is named while it is
   assert.ok(after.includes("Queued from it: rig (its batch is failed)."), after);
 });
 
+test("a failed step that was run again with success does not keep the model from being final", async () => {
+  const check = (version: string, script: string) =>
+    thurcast(
+      at,
+      ...["step", "run", ASSET, "Check", "--tool", `check@${version}`, "--from", "game"],
+      ...["--", process.execPath, "-e", script, "{out}"],
+    );
+  at = emptyProject();
+  const added = answer<Added>(at, ...(await newModel()), "--kind", "item");
+  assert.notEqual(check("1.0.0", "process.exit(3)").code, 0);
+  assert.equal(check("2.0.0", 'require("node:fs").writeFileSync(process.argv[1] + "/report.txt", "closed")').code, 0);
+  assert.ok(approve(added).includes(FINAL));
+});
+
+test("a model of the picture is not taken for one made from the added model that keeps that picture as its render", async () => {
+  at = emptyProject();
+  draw("r1", "concept", ["concept.png"]);
+  const drawing = join(at.world.store, ASSET, "concept", "r1", "concept.png");
+  const writesAModel = `require("node:fs").copyFileSync(${JSON.stringify(rigged)}, process.argv[1] + "/form.glb")`;
+  const roughForm = ["step", "run", ASSET, "Rough form", "--tool", "form@1.0.0", "--from", "concept"];
+  answer(at, ...roughForm, "--", process.execPath, "-e", writesAModel, "{out}");
+  const added = answer<Added>(at, ...(await newModel()).slice(0, -1), drawing);
+  const said = approve(added);
+  assert.ok(said.includes(FINAL), said);
+});
+
 test("a model already made from it is named, and the same file added again is not taken for one", async () => {
   at = emptyProject();
   const added = answer<Added>(at, ...(await newModel()), "--kind", "item");

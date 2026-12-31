@@ -22,13 +22,36 @@ const isAddedModel = (manifest: Manifest, step: StepOfRound) =>
 
 const isAModelFile = (path: string) => mediaOf(path) === "model";
 
+type MadeStep = StepOfRound & { record: StageRecord };
+
+function madeFrom(steps: MadeStep[], files: string[]): MadeStep[] {
+  const usesOne = ({ record }: MadeStep) => Object.values(record.inputs).some((sha256) => files.includes(sha256));
+  const found = steps.filter(usesOne);
+  if (!found.length) return [];
+  const others = steps.filter((step) => !found.includes(step));
+  return [
+    ...found,
+    ...madeFrom(
+      others,
+      found.flatMap(({ record }) => Object.values(record.outputs)),
+    ),
+  ];
+}
+
+const producedHere = ({ rounds }: Manifest): MadeStep[] =>
+  Object.entries(rounds)
+    .flatMap(([round, { stages }]) => Object.entries(stages).map(([stage, record]) => ({ round, stage, record })))
+    .filter(({ record }) => isProduced(record) && record.tool.name !== ADDED_MODEL_TOOL);
+
 const DOES_NOT_RUN = new Set<Planned["state"]>(["stopped", "failed", "refused"]);
 
-function queuedFrom({ batch, state, plans }: Planned, asset: string, { round, stage }: StepOfRound, files: string[]) {
+type AddedModel = StepOfAnAsset & { files: string[]; made: MadeStep[] };
+
+function queuedFrom({ batch, state, plans }: Planned, { asset, round, stage, files, made }: AddedModel): string[] {
   if (state === "done") return [];
   const planOf = new Map(plans.map((plan) => [plan.stage, plan]));
-  const made = planOf.get(stage);
-  const holdsTheModel = made ? made.kind === "done" && made.round === round : batch.round === round;
+  const itsPlan = planOf.get(stage);
+  const holdsTheModel = itsPlan ? itsPlan.kind === "done" && itsPlan.round === round : batch.round === round;
   const pinned = batch.assets.find(({ id }) => id === asset)?.inputs ?? {};
   const startsFromIt = (name: string) => Object.values(pinned[name] ?? {}).some(({ sha256 }) => files.includes(sha256));
   const last = batch.stages.findIndex((each) => each.stage === batch.stop_after);
@@ -38,23 +61,14 @@ function queuedFrom({ batch, state, plans }: Planned, asset: string, { round, st
   const comesFromIt = new Set(holdsTheModel ? [stage] : []);
   for (const each of steps)
     if (startsFromIt(each.stage) || each.needs.some((need) => comesFromIt.has(need))) comesFromIt.add(each.stage);
+  const isOpen = (name: string) =>
+    planOf.get(name)?.kind !== "done" && !(DOES_NOT_RUN.has(state) && made.some((step) => step.stage === name));
   const why = DOES_NOT_RUN.has(state) ? ` (its batch is ${state})` : "";
   return steps
     .map((each) => each.stage)
     .filter((name) => name !== stage || !holdsTheModel)
-    .filter((name) => comesFromIt.has(name) && planOf.get(name)?.kind !== "done")
+    .filter((name) => comesFromIt.has(name) && isOpen(name))
     .map((name) => `${name}${why}`);
-}
-
-function modelsMadeFrom({ rounds }: Manifest, files: string[]): StepOfRound[] {
-  const isFromIt = (record: StageRecord) =>
-    isProduced(record) &&
-    record.tool.name !== ADDED_MODEL_TOOL &&
-    Object.keys(record.outputs).some(isAModelFile) &&
-    Object.values(record.inputs).some((sha256) => files.includes(sha256));
-  return Object.entries(rounds).flatMap(([round, { stages }]) =>
-    Object.entries(stages).flatMap(([stage, record]) => (isFromIt(record) ? [{ round, stage }] : [])),
-  );
 }
 
 function openWith(store: string, stored: Manifest, entries: QueueEntry[], reviews: NotedReview[]) {
@@ -102,18 +116,19 @@ export function saidOfAnAddedModel(
     reviews.after.filter((entry) => entry.asset === asset && isSameStep(step)(entry)).length >
     reviews.before.filter((entry) => entry.asset === asset && isSameStep(step)(entry)).length;
   const settled = before.pictures.filter((step) => !now.pictures.some(isSameStep(step)) && !wasDecidedItself(step));
-  const files = Object.values(record.outputs);
-  const queued = [...new Set(now.planned.flatMap((entry) => queuedFrom(entry, asset, model, files)))];
-  const made = modelsMadeFrom(manifest, files);
+  const files = Object.entries(record.outputs).flatMap(([path, sha256]) => (isAModelFile(path) ? [sha256] : []));
+  const made = madeFrom(producedHere(manifest), files);
+  const queued = [...new Set(now.planned.flatMap((entry) => queuedFrom(entry, { asset, ...model, files, made })))];
+  const models = made.filter((step) => Object.keys(step.record.outputs).some(isAModelFile));
   const picture = settled.length
     ? [`Its approval settles ${settled.length === 1 ? "the picture" : "the pictures"} (${named(settled)}).`]
     : ["It settles no picture."];
   return [
-    queued.length || made.length
+    queued.length || models.length
       ? "This model was made outside Thurcast."
       : "This model is final: it was made outside Thurcast, and no step follows.",
     ...(queued.length ? [`Queued from it: ${queued.join(", ")}.`] : []),
-    ...(made.length ? [`Already made from it: ${named(made)}.`] : []),
+    ...(models.length ? [`Already made from it: ${named(models)}.`] : []),
     ...(before.isApproved(model) ? [] : picture),
     ...stillWaiting(now.asks),
     ...stillWaiting(now.withoutFile, "but cannot be judged: its file is missing"),
