@@ -7,7 +7,8 @@ import { AGENT_TASK_HEADER } from "../../core/src/capabilities.ts";
 import { existsSync, readFileSync } from "node:fs";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
-import { dirname, extname, join } from "node:path";
+import { dirname, extname, isAbsolute, join, relative } from "node:path";
+import { ContractError } from "../../core/src/contract.ts";
 import { gzipSync } from "node:zlib";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
@@ -636,6 +637,13 @@ function beforeAnswering(res: ServerResponse, act: () => void) {
   };
 }
 
+function damagedFileOf(store: string, error: unknown): string | undefined {
+  if (!(error instanceof ContractError)) return undefined;
+  const file = relative(store, error.source);
+  if (isAbsolute(file) || file.startsWith("..")) return undefined;
+  return `${file}: ${error.problems.map(({ field, message }) => `${field} ${message}`).join("; ")}`;
+}
+
 const PROJECT_PATH = /^\/p\/([^/]+)(\/.*)?$/;
 
 export function handler(dashboard: Dashboard, names: Set<string>, port: number) {
@@ -789,7 +797,10 @@ export function handler(dashboard: Dashboard, names: Set<string>, port: number) 
       sendMessage(req, res, NOTHING_HERE);
     } catch (error) {
       console.error(error);
-      if (!res.headersSent) sendMessage(req, res, FAILED);
+      if (res.headersSent) return;
+      const damaged = damagedFileOf(config.store, error);
+      if (damaged) sendJson(res, 500, { error: damaged });
+      else sendMessage(req, res, FAILED);
     }
   };
 }

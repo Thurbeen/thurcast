@@ -1,12 +1,13 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { type TestContext, test } from "node:test";
 import { parseProject } from "../../src/project/index.ts";
 import type { RunReport } from "../../src/runner/runner.ts";
 import { runnerLockName, tryLock } from "../../src/runner/lock.ts";
 import { recordReview } from "../../src/runner/reviews.ts";
+import { readReviews } from "../../src/runner/review-log.ts";
 import { workflowReport } from "../../src/workflow.ts";
 import type { Batch, QueueEntry } from "../../src/runner/schema.ts";
 import { batchA } from "../../src/workers/klein/index.ts";
@@ -101,6 +102,27 @@ test("an approval at gate 2 that names no kept seed is refused and queues nothin
   assert.match(approval.stderr, /names no kept seed/);
   assert.deepEqual(queued(world), ["a1.json"]);
   assert.equal(existsSync(join(world.store, "_pipeline", "reviews.json")), false);
+});
+
+test("a kept seed whose batch cannot be queued is said to be recorded, and the repeat only queues", async (t) => {
+  const world = await gate2Waits(t);
+  const keep = () =>
+    cli(world, "gate-2", "approve", "scout", "r1", batchBTemplate(world), "--seed", "2", "--comment", "clean");
+  const queue = join(world.store, "_pipeline", "queue");
+  chmodSync(queue, 0o555);
+  const failed = keep();
+  chmodSync(queue, 0o755);
+  assert.notEqual(failed.code, 0);
+  assert.match(failed.stderr, /seed 2 of scout is recorded, but its batch could not be queued: .*Choose it again/);
+  assert.ok(!failed.stderr.includes(world.store), failed.stderr);
+  const before = readReviews(world.store);
+  assert.equal(before.length, 1);
+
+  const repeat = keep();
+
+  assert.equal(repeat.code, 0, repeat.stderr);
+  assert.deepEqual(readReviews(world.store), before);
+  assert.equal(queued(world).length, 2);
 });
 
 test("approving gate 2 with a seed queues batch B with that seed's cutouts only", async (t) => {

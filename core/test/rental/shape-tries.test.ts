@@ -231,6 +231,7 @@ test("a choice whose batch cannot be queued is recorded once, and the repeat onl
   const failed = cli(world, ...PICK);
   chmodSync(queue, 0o755);
   assert.notEqual(failed.code, 0);
+  assert.match(failed.stderr, /try 3 of scout is recorded, but its batch could not be queued: .*Choose it again/);
   const before = readReviews(world.store);
   assert.equal(before.length, 1);
 

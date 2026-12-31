@@ -1,5 +1,6 @@
 import { parentPort } from "node:worker_threads";
 import { useBulkRoot } from "../../core/src/bulk.ts";
+import { ContractError } from "../../core/src/contract.ts";
 import { answerReport, keptFor } from "./report-answers.ts";
 import type { ReportAnswer, ReportQuestion } from "./reports.ts";
 import { Refused } from "./review.ts";
@@ -13,6 +14,7 @@ function answered({ id, name, scope, device, query, writes, known }: ReportQuest
 }
 
 function refusalOf(id: number, error: unknown): ReportAnswer {
+  if (error instanceof ContractError) return { id, damaged: { source: error.source, problems: error.problems } };
   if (!(error instanceof Refused)) return { id, error };
   return { id, refused: { status: error.status, message: error.message, details: error.details } };
 }

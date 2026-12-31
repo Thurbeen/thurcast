@@ -1,4 +1,5 @@
 import { Worker } from "node:worker_threads";
+import { ContractError, type Problem } from "../../core/src/contract.ts";
 import type { Scope } from "./api.ts";
 import type { Config } from "./config.ts";
 import type { ReportName } from "./report-answers.ts";
@@ -18,6 +19,7 @@ export type ReportAnswer = { id: number } & (
   | { body: string | Uint8Array; tag: string }
   | { unchanged: string }
   | { refused: { status: number; message: string; details: Record<string, unknown> } }
+  | { damaged: { source: string; problems: Problem[] } }
   | { error: unknown }
 );
 export type Told = { body?: string | Buffer; tag: string };
@@ -36,6 +38,7 @@ function settle({ asked }: Reporter, answer: ReportAnswer) {
   else if ("unchanged" in answer) resolve({ tag: answer.unchanged });
   else if ("refused" in answer)
     reject(new Refused(answer.refused.status, answer.refused.message, answer.refused.details));
+  else if ("damaged" in answer) reject(new ContractError(answer.damaged.source, answer.damaged.problems));
   else reject(answer.error);
 }
 
