@@ -116,6 +116,26 @@ describe("rerun from here in the browser", {
     await browser.until("document.querySelector('#lightbox').hidden", "the viewer to close on the first press");
   });
 
+  test("a live update leaves the open details of a picture as they are: focus, selected text and the picture", async () => {
+    await browser.open(`${base}/p/demo/runs`, "document.querySelector('[data-run-asset]')");
+    await browser.openRunAsset("lantern");
+    await browser.evaluate(`document.querySelector('[data-run="lantern|props-1"] .run-head').click()`);
+    await browser.until(`document.querySelector('[data-run="lantern|props-1"] [data-lightbox]')`, "the output thumb");
+    await browser.evaluate(`document.querySelector('[data-run="lantern|props-1"] [data-lightbox]').click()`);
+    await browser.until("document.querySelector('#lightbox .provenance dl')", "the provenance");
+    const kept = await browser.evaluate<unknown[]>(`(async () => {
+      const summary = document.querySelector("#lightbox .provenance summary");
+      const picture = document.querySelector("#lightbox img");
+      summary.focus();
+      summary.click();
+      getSelection().selectAllChildren(document.querySelector("#lightbox .provenance dl"));
+      window.dispatchEvent(new Event("focus"));
+      await new Promise((done) => setTimeout(done, 100));
+      return [document.activeElement === summary, getSelection().toString().length > 0, picture.isConnected];
+    })()`);
+    assert.deepEqual(kept, [true, true, true]);
+  });
+
   test("rerun from here on a stage row asks with the estimate and the params, and queues the edited seed", async () => {
     await browser.key("Escape");
     await browser.open(`${base}/p/demo/runs`, "document.querySelector('[data-run-asset]')");
