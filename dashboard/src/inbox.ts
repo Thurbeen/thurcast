@@ -34,6 +34,7 @@ export type InboxItem = {
   width: number | null;
   height: number | null;
   decidesToo?: DecidedToo[];
+  whenApproved?: string;
 } & Modelled &
   DrawnFrom;
 export type ReplacedItem = InboxItem & Pick<NotAsked, "version" | "why"> & { missing?: string };
@@ -315,6 +316,7 @@ function readInbox(config: Config): Inbox {
     ...modelled(outputsOf(run.steps, gate.stage)),
     ...drawnFromOf(asset.id, run, gate),
     ...(gate.decidesToo ? { decidesToo: gate.decidesToo } : {}),
+    ...(gate.whenApproved ? { whenApproved: gate.whenApproved } : {}),
   });
   const missingIn = (asset: string, round: string, { notAsked, stage }: ReportStep): { missing?: string } => {
     const missing = notAsked?.why === "file missing" ? missingFileOf(config.store, asset, round, stage) : undefined;

@@ -227,7 +227,7 @@ export function undecidedIn(
   };
 }
 
-const plannedFrom = (
+export const plannedFrom = (
   store: string,
   manifest: Manifest,
   decisions: Reviewed["decisions"],
@@ -245,7 +245,7 @@ export const undecidedSteps = (
   entries: QueueEntry[],
 ): UndecidedSteps => undecidedIn(store, manifest, plannedFrom(store, manifest, decisions, entries), decisions);
 
-const entriesOf = (store: string, asset: string) =>
+export const entriesOf = (store: string, asset: string) =>
   readQueue(store).filter(({ batch }) => batch.assets.some(({ id }) => id === asset));
 
 export const resultsApprovedOf = (

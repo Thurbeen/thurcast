@@ -4,6 +4,7 @@ type MadeStep = Pick<Step, "kind" | "stage" | "inputs" | "outputs">;
 export type MadeSteps = { runs: { steps: MadeStep[] }[]; previews?: AssetSteps["previews"] };
 
 export const ADDED_MODEL_STAGE = "game";
+export const ADDED_MODEL_TOOL = "added-model";
 
 export const RESULT_TYPES = ["2d", "3d"] as const;
 export type ResultType = (typeof RESULT_TYPES)[number];

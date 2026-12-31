@@ -22,6 +22,7 @@ import { Refusal } from "./runner/queue.ts";
 import { copyItsImages, judgedReview, keepReviews, type NotQueued } from "./runner/reviews.ts";
 import { fileIn, imagesToKeep } from "./bulk.ts";
 import { hashesOnDisk, whyNotToJudge } from "./files-as-made.ts";
+import { sayingWhatWasApproved } from "./final-model.ts";
 import { needsAPick } from "./needs-a-pick.ts";
 import { recordUnlessMoved, withReviewsLocked } from "./runner/reviews-lock.ts";
 import { type CopiesTakenBack, takeBackCopies } from "./undo-copies.ts";
@@ -185,7 +186,7 @@ const isStillAsShown = (before: Asked) => (now: Asked) =>
 export type Said = { words: string; by: string };
 export type Approved = {
   call: string;
-  approved: ToApprove[];
+  approved: (ToApprove & { when_approved?: string })[];
   left_out: LeftOut[];
   not_copied: LeftOut[];
   not_recorded: LeftOut[];
@@ -206,7 +207,8 @@ export function approveListed(store: string, asked: Selection, listed: string, s
     (now) => recordTheList(store, list, { before, checked, now }, { ...said, call: listed }),
     list.approves.map(({ asset }) => asset),
   );
-  return { call: listed, ...done, not_copied: copyPictures(store, done.approved, tell) };
+  const approved = sayingWhatWasApproved(store, done.approved, ({ call }) => call !== listed);
+  return { call: listed, ...done, approved, not_copied: copyPictures(store, done.approved, tell) };
 }
 
 function copyPictures(store: string, approved: ToApprove[], tell: Progress): LeftOut[] {

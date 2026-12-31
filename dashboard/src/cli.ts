@@ -332,14 +332,17 @@ type Decided = {
   still_stopped?: string;
   current_version?: number | null;
   current_version_unknown?: string;
+  when_approved?: string;
 } & AfterAReview;
-const decided = withForecast(({ asset, decision, still_stopped: batch, current_version: current, ...after }: Decided) =>
-  [
-    batch ? `${decision}; batch ${batch} is still stopped: ${NAME} batch resume ${batch}` : decision,
-    ...(current ? [`Version ${current} is the current version of ${asset}: this review does not change that`] : []),
-    ...whatDidNotFollow(after),
-    ...(after.current_version_unknown ? [`the current version is not known: ${after.current_version_unknown}`] : []),
-  ].join("\n"),
+const decided = withForecast(
+  ({ asset, decision, still_stopped: batch, current_version: current, when_approved: said, ...after }: Decided) =>
+    [
+      batch ? `${decision}; batch ${batch} is still stopped: ${NAME} batch resume ${batch}` : decision,
+      ...(said ? [said] : []),
+      ...(current ? [`Version ${current} is the current version of ${asset}: this review does not change that`] : []),
+      ...whatDidNotFollow(after),
+      ...(after.current_version_unknown ? [`the current version is not known: ${after.current_version_unknown}`] : []),
+    ].join("\n"),
 );
 
 export const COMMANDS: Record<string, Command> = {

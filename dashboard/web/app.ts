@@ -366,7 +366,9 @@ type Review = {
   waitingQa: ReviewItem[];
   error?: string;
 };
-type InboxItem = { decidesToo?: DecidedToo[] } & Partial<Pick<ReplacedImage, "version" | "why">> & {
+type InboxItem = { decidesToo?: DecidedToo[]; whenApproved?: string } & Partial<
+  Pick<ReplacedImage, "version" | "why">
+> & {
     asset: string;
     kind: string;
     type: ResultType;
@@ -453,6 +455,7 @@ type Step = {
   startsIn?: number;
   notAsked?: { why: string };
   decidesToo?: DecidedToo[];
+  whenApproved?: string;
   detail: string;
   round?: string;
   worker?: string;
@@ -3554,7 +3557,8 @@ function heldText(images: HeldImage[]): string {
   if (first.decision === "redo") return `Redo asked for ${what}`;
   if (images.every(({ decision }) => decision === "qa-passed")) return `QA passed for ${what}`;
   const too = images.flatMap(({ item }) => item.decidesToo ?? []);
-  return `Approved ${what}${tooInShort(too, images.length === 1)}`;
+  const said = images.length === 1 && first.item.whenApproved ? `. ${first.item.whenApproved}` : "";
+  return `Approved ${what}${tooInShort(too, images.length === 1)}${said}`;
 }
 
 function bulkBody(images: HeldImage[], comment: string): string {
@@ -6236,7 +6240,14 @@ function inBatch(listed: { item: InboxItem; label: string }, batch: string | und
   const gate = run?.steps.find((s) => canBeReviewed(run.steps, s));
   if (!run || !gate || (gate.stage === item.stage && run.batch === item.batch)) return listed;
   return {
-    item: { ...item, batch: run.batch, stage: gate.stage, round: gate.round ?? run.round, decidesToo: gate.decidesToo },
+    item: {
+      ...item,
+      batch: run.batch,
+      stage: gate.stage,
+      round: gate.round ?? run.round,
+      decidesToo: gate.decidesToo,
+      whenApproved: gate.whenApproved,
+    },
     label: state.inbox?.labels[gate.stage] ?? gate.label,
   };
 }

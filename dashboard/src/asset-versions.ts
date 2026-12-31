@@ -6,6 +6,7 @@ import { ContractError } from "../../core/src/contract.ts";
 import { versionToOpen } from "../../core/src/current-version.ts";
 import type { StageRecord } from "../../core/src/documents.ts";
 import { modelOf as reportedModel } from "../../core/src/models.ts";
+import { ADDED_MODEL_TOOL } from "../../core/src/result-type.ts";
 import { canonicalJson } from "../../core/src/runner/key.ts";
 import { fileWithinRound, reviewedManifest } from "../../core/src/runner/plan.ts";
 import { readQueue, Refusal } from "../../core/src/runner/queue.ts";
@@ -109,8 +110,6 @@ export type Comparison = {
   steps: StepPair[];
   not_compared?: string;
 };
-
-const ADDED_MODEL_TOOL = "added-model";
 
 export const versionTitle = ({ number, at, comment }: Pick<AssetVersion, "number" | "at" | "comment">) =>
   [`Version ${number}`, dayOf(at), ...(comment ? [comment] : [])].join(" · ");

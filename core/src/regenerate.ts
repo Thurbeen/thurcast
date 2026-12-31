@@ -23,12 +23,12 @@ import { isCoveredInItsVersion, type StepOfRound } from "./two-decisions.ts";
 import { assertRunnerStore, readQueue, Refusal } from "./runner/queue.ts";
 import type { Batch, Gate, QueueEntry } from "./runner/schema.ts";
 import { regenerateTitle, stepLabel } from "./runner/titles.ts";
+import { ADDED_MODEL_TOOL } from "./result-type.ts";
 import { GATE_2_STAGE, seedsOf, TEXTURE_STAGE, WINNER_STAGE } from "./seeds.ts";
 import { changed, type Edit, type NewValue, type Params, seedsIn, type SettingChange } from "./setting-changes.ts";
 import { fixedNumbers } from "./version-numbers.ts";
 import { type AssetVersion, isRoundOf, lastOfEachStage, type VersionStep, versionsOf } from "./versions.ts";
 
-const ADDED_MODEL_TOOL = "added-model";
 const BATCH_PREFIX = "regenerate";
 
 export type StepSetting = { target: string; to: NewValue };
