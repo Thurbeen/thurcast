@@ -13,7 +13,15 @@ import {
   NOTHING_MADE_AGAIN,
   workMadeAgain,
 } from "./made-again.ts";
-import { applyReviews, entryProblems, loadManifests, planBatch, readReviews, type StagePlan } from "./runner/plan.ts";
+import {
+  applyReviews,
+  entryProblems,
+  loadManifests,
+  mayStillRun,
+  planBatch,
+  readReviews,
+  type StagePlan,
+} from "./runner/plan.ts";
 import { assertRunnerStore, Refusal, stagesHeldAfter } from "./runner/queue.ts";
 import type { Batch, QueueEntry } from "./runner/schema.ts";
 import { executorOf, queueAsRun } from "./runner/stage-settings.ts";
@@ -66,7 +74,7 @@ export const isStopped = (plan: StagePlan) => plan.kind === "runnable" && plan.p
 
 export const canStart = (plan: StagePlan) => plan.kind === "runnable" && !isStopped(plan);
 
-export const willRun = (plan: StagePlan) => canStart(plan) || (plan.kind === "waiting" && !plan.blockedByFailure);
+export const willRun = (plan: StagePlan) => canStart(plan) || mayStillRun(plan);
 
 export function plansOf(store: string, entry: QueueEntry, entries = queueAsRun(store)): StagePlan[] {
   const manifests = loadManifests(store, [entry]);

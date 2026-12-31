@@ -267,6 +267,9 @@ export type StagePlan = { batch: Batch; asset: string; stage: string } & (
     }
 );
 
+export const mayStillRun = (plan: StagePlan): boolean =>
+  plan.kind === "waiting" && !plan.blockedByFailure && !plan.startsFromAReplacedChoice;
+
 function recordByKey(manifest: Manifest | undefined, key: string): { record: StageRecord; round: string } | undefined {
   const ran = Object.entries(manifest?.rounds ?? {}).flatMap(([round, { stages }]) =>
     Object.values(stages).flatMap((record) => (record.job_key === key ? [{ record, round }] : [])),
@@ -433,6 +436,7 @@ function planAsset(
     const inputs: JobInput[] = [];
     let blockedBy: string | undefined;
     let blockedByFailure = false;
+    let startsFromAReplacedChoice = false;
     let isBehindAGate = false;
     const behindGatesOf: { round: string; stage: string }[] = [];
     for (const need of definition.needs) {
@@ -444,6 +448,7 @@ function planAsset(
         goesOnWithout(store, spec.id, upstream.record, upstream, decisions.get(upstream.record));
       if (upstream?.kind === "failed" || (upstream?.kind === "waiting" && upstream.blockedByFailure))
         blockedByFailure = true;
+      if (upstream?.kind === "waiting" && upstream.startsFromAReplacedChoice) startsFromAReplacedChoice = true;
       if (upstream?.kind === "failed") blockedBy ??= `${need} failed`;
       else if (upstream?.kind !== "done") blockedBy ??= `${need} is not produced yet`;
       else if (!goesOn && RANK[upstream.record.state] < RANK[GATE_NEEDS[gate]]) {
@@ -473,7 +478,8 @@ function planAsset(
     const pins = Object.entries(own(spec.inputs ?? {}, definition.stage) ?? {});
     for (const [name, pinned] of pins) inputs.push({ name, file: pinned.file, sha256: pinned.sha256 });
     const unpinnedTry = unpinnedTryOf(store, definition, pins, plans.get(WINNER_STAGE), { manifest, decisions });
-    blockedBy ??= unpinnedTry;
+    if (unpinnedTry?.isReplaced) startsFromAReplacedChoice = true;
+    blockedBy ??= unpinnedTry?.reason;
     const params = { ...definition.params, ...own(spec.params, definition.stage) };
     const adapter = typeof params.adapter === "string" ? keptAdapter(store, params.adapter) : null;
     if (adapter) inputs.push({ name: adapterInputName(adapter.loop), file: adapter.file, sha256: adapter.sha256 });
@@ -491,6 +497,7 @@ function planAsset(
         reason: blockedBy,
         ...(refused ? { redo: { of: refused.redone.round, comment: refused.comment } } : {}),
         ...(blockedByFailure ? { blockedByFailure } : {}),
+        ...(startsFromAReplacedChoice ? { startsFromAReplacedChoice } : {}),
         ...(behindGatesOf.length ? { behindGatesOf } : {}),
         ...(noRunAloneStartsIt ? { noRunAloneStartsIt } : {}),
       });
@@ -600,7 +607,7 @@ function unpinnedTryOf(
   pins: [string, { sha256: string }][],
   winner: StagePlan | undefined,
   { manifest, decisions }: { manifest: Manifest | undefined; decisions: Reviewed["decisions"] },
-): string | undefined {
+): { reason: string; isReplaced?: true } | undefined {
   if (!definition.needs.includes(WINNER_STAGE) || winner?.kind !== "done") return undefined;
   const tries = pins.filter(([name]) => TRY_INPUT.test(name));
   const [only] = tries;
@@ -608,9 +615,11 @@ function unpinnedTryOf(
   if (tries.length === 1 && only && winner.record.inputs[only[0]] === only[1].sha256) {
     const step = { stage: WINNER_STAGE, record };
     const missing = manifest && choiceMissingFrom(store, batch, manifest, step, decisions);
-    return missing && `${definition.stage} pins ${only[0]}, and ${missing}`;
+    return missing ? { reason: `${definition.stage} pins ${only[0]}, and ${missing}`, isReplaced: true } : undefined;
   }
-  return `${definition.stage} pins no shape try of this winner: approve the winner with thurcast winner approve ${asset} ${winner.round} [--try <n>]`;
+  return {
+    reason: `${definition.stage} pins no shape try of this winner: approve the winner with thurcast winner approve ${asset} ${winner.round} [--try <n>]`,
+  };
 }
 
 export function planBatch(

@@ -178,9 +178,7 @@ describe("status after a choice was recorded and its batch was not queued", { co
 });
 
 describe("a batch for another seed than the kept one, whose own batch is queued", { concurrency: 2 }, () => {
-  test("starts when it was added to compare the seeds", () => {
-    const at = cutSeeds();
-    assert.equal(choose(at, "jug", "cutout", "--seed", "1").code, 0);
+  const compareWithSeed2 = (at: Side) => {
     const { outputs = {} } = readManifestJson(at.world, "jug").rounds.r1?.stages.cutout ?? {};
     const [file, sha256] = Object.entries(outputs).find(([path]) => path.includes("seed-2")) as [string, string];
     const compare = batch(at.world, "compare", ["jug"], [stage("shape", { params: { files: ["shape.txt"] } })]);
@@ -191,7 +189,22 @@ describe("a batch for another seed than the kept one, whose own batch is queued"
       });
     const added = addBatch(at.world, compare);
     assert.equal(added.code, 0, added.stderr);
+  };
 
+  test("starts when it was added to compare the seeds", () => {
+    const at = cutSeeds();
+    assert.equal(choose(at, "jug", "cutout", "--seed", "1").code, 0);
+    compareWithSeed2(at);
+    assert.equal(standingOf(at, "compare")?.standing, "ready to start");
+  });
+
+  test("starts when the work of the kept seed is made and its batch left the queue", () => {
+    const at = cutSeeds();
+    assert.equal(choose(at, "jug", "cutout", "--seed", "1").code, 0);
+    cli(at.world, "run");
+    rmSync(join(at.world.store, "_pipeline", "queue", "b-jug.json"));
+    compareWithSeed2(at);
+    assert.equal(standingOf(at, "cutouts"), undefined);
     assert.equal(standingOf(at, "compare")?.standing, "ready to start");
   });
 

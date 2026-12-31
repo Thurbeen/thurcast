@@ -35,16 +35,23 @@ function isTheLastChoice(manifest: Manifest, stage: string, at: string, decision
   return others.every((other) => Date.parse(other) <= Date.parse(at));
 }
 
-function isSeedQueued(manifest: Manifest, { outputs }: StageRecord, seed: number, batches: Batch[]): boolean {
-  const kept = new Set(
-    Object.entries(outputs).flatMap(([path, sha256]) => (seedOf(path) === `seed-${seed}` ? sha256 : [])),
-  );
+function isSeedQueued(
+  manifest: Manifest,
+  { outputs }: StageRecord,
+  { seed, at }: { seed: number; at: string },
+  batches: Batch[],
+): boolean {
+  const name = `seed-${seed}`;
+  const kept = new Set(Object.entries(outputs).flatMap(([path, sha256]) => (seedOf(path) === name ? sha256 : [])));
+  const isOfTheSeed = ([input, sha256]: [string, string]) => kept.has(sha256) && (seedOf(input) ?? name) === name;
+  const madeFromIt = recordsOf(manifest).filter(({ inputs }) => Object.entries(inputs).some(isOfTheSeed));
+  if (madeFromIt.some(({ run }) => run?.started_at && Date.parse(run.started_at) >= Date.parse(at))) return true;
   const pinned = seedsPinnedIn(
     batches.filter(({ regenerates }) => !regenerates),
     manifest.id,
   );
-  if (pinned.length > 0) return pinned.some(({ file, sha256 }) => file in outputs && kept.has(sha256));
-  return recordsOf(manifest).some(({ inputs }) => Object.values(inputs).some((sha256) => kept.has(sha256)));
+  if (pinned.length > 0) return pinned.some(({ file, sha256 }) => seedOf(file) === name && outputs[file] === sha256);
+  return madeFromIt.length > 0;
 }
 
 function isTryQueued(manifest: Manifest, { inputs }: StageRecord, kept: number, batches: Batch[]): boolean {
@@ -65,7 +72,7 @@ export function choiceNotQueued(
   const choice = decisions.get(record)?.choice;
   if (!choice || texturedTry(manifest) || !isTheLastChoice(manifest, stage, choice.at, decisions)) return undefined;
   const seed = stage === GATE_2_STAGE ? keptSeedIn(choice.comment) : undefined;
-  if (seed !== undefined && !isSeedQueued(manifest, record, seed, batches))
+  if (seed !== undefined && !isSeedQueued(manifest, record, { seed, at: choice.at }, batches))
     return { flag: "--seed", name: `seed ${seed}`, number: seed };
   const kept = stage === WINNER_STAGE ? keptTryIn(choice.comment) : undefined;
   if (kept !== undefined && !isTryQueued(manifest, record, kept, batches))
