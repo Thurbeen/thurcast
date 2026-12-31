@@ -207,7 +207,8 @@ export function approveListed(store: string, asked: Selection, listed: string, s
     (now) => recordTheList(store, list, { before, checked, now }, { ...said, call: listed }),
     list.approves.map(({ asset }) => asset),
   );
-  return { call: listed, ...done, not_copied: copyPictures(store, done.approved, tell) };
+  const approved = sayingWhatWasApproved(store, done.approved, ({ call }) => call !== listed);
+  return { call: listed, ...done, approved, not_copied: copyPictures(store, done.approved, tell) };
 }
 
 function copyPictures(store: string, approved: ToApprove[], tell: Progress): LeftOut[] {
@@ -257,7 +258,6 @@ function recordTheList(
       left_out.push({ asset, reason: error.message });
     }
   }
-  const reviewsBefore = readReviews(store);
   const { lost, ...notQueued } = keepReviews(store, entries);
   const isLost = ({ asset, round, stage }: ToApprove) =>
     lost.some((entry) => entry.asset === asset && entry.round === round && entry.stage === stage);
@@ -265,11 +265,7 @@ function recordTheList(
     if (!list.approves.some(isOfTheSame(item))) left_out.push({ asset: item.asset, reason: "made after the list" });
   left_out.push(...unreadable.filter(({ asset }) => !left_out.some((left) => left.asset === asset)));
   return {
-    approved: sayingWhatWasApproved(
-      store,
-      reviewsBefore,
-      approved.filter((item) => !isLost(item)),
-    ),
+    approved: approved.filter((item) => !isLost(item)),
     left_out,
     not_recorded: overwritten(lost),
     ...notQueued,

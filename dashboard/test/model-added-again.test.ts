@@ -330,6 +330,25 @@ test("a step of the person's own that starts from the model is named while it is
   assert.ok(after.includes("Queued from it: rig (its batch is failed)."), after);
 });
 
+test("a queued step that starts from what another step made of the model is named", async () => {
+  const own = (name: string, from: string, script: string) => [
+    ...["step", "run", ASSET, name, "--tool", "sizes@1.0.0", "--from", from],
+    ...["--", process.execPath, "-e", script, "{out}"],
+  ];
+  at = emptyProject();
+  const added = answer<Added>(at, ...(await newModel()), "--kind", "item");
+  const writesSizes = 'require("node:fs").writeFileSync(process.argv[1] + "/sizes.txt", "2 by 2")';
+  assert.equal(thurcast(at, ...own("Measure", "game", writesSizes)).code, 0);
+  const runner = await lock(runnerLockName(at.world.store), "a test");
+  try {
+    assert.equal(answer<Added>(at, ...own("Fit", "measure", "")).state, "queued");
+  } finally {
+    await runner.release();
+  }
+  const said = approve(added);
+  assert.ok(said.includes("Queued from it: fit."), said);
+});
+
 test("a failed step that was run again with success does not keep the model from being final", async () => {
   const check = (version: string, script: string) =>
     thurcast(

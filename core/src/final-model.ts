@@ -24,18 +24,14 @@ const isAModelFile = (path: string) => mediaOf(path) === "model";
 
 type MadeStep = StepOfRound & { record: StageRecord };
 
+const filesOf = (steps: MadeStep[]) => steps.flatMap(({ record }) => Object.values(record.outputs));
+
 function madeFrom(steps: MadeStep[], files: string[]): MadeStep[] {
   const usesOne = ({ record }: MadeStep) => Object.values(record.inputs).some((sha256) => files.includes(sha256));
   const found = steps.filter(usesOne);
   if (!found.length) return [];
   const others = steps.filter((step) => !found.includes(step));
-  return [
-    ...found,
-    ...madeFrom(
-      others,
-      found.flatMap(({ record }) => Object.values(record.outputs)),
-    ),
-  ];
+  return [...found, ...madeFrom(others, filesOf(found))];
 }
 
 const producedHere = ({ rounds }: Manifest): MadeStep[] =>
@@ -103,12 +99,14 @@ export function saidOfAnAddedModel(
   store: string,
   { asset, ...model }: StepOfAnAsset,
   reviews: Reviews,
-  entries = entriesOf(store, asset),
+  entries?: QueueEntry[],
 ): string | undefined {
   const manifest = loadManifest(store, asset);
   const record = manifest && recordOf(manifest, model);
   if (!manifest || !record || !isAddedModel(manifest, model)) return undefined;
-  const ofTheAsset = entries.filter(({ batch }) => batch.assets.some(({ id }) => id === asset));
+  const ofTheAsset = (entries ?? entriesOf(store, asset)).filter(({ batch }) =>
+    batch.assets.some(({ id }) => id === asset),
+  );
   const before = openWith(store, manifest, ofTheAsset, reviews.before);
   const now = openWith(store, manifest, ofTheAsset, reviews.after);
   if (now.waiting.some(isSameStep(model))) return undefined;
@@ -118,7 +116,8 @@ export function saidOfAnAddedModel(
   const settled = before.pictures.filter((step) => !now.pictures.some(isSameStep(step)) && !wasDecidedItself(step));
   const files = Object.entries(record.outputs).flatMap(([path, sha256]) => (isAModelFile(path) ? [sha256] : []));
   const made = madeFrom(producedHere(manifest), files);
-  const queued = [...new Set(now.planned.flatMap((entry) => queuedFrom(entry, { asset, ...model, files, made })))];
+  const fromIt = { asset, ...model, files: [...files, ...filesOf(made)], made };
+  const queued = [...new Set(now.planned.flatMap((entry) => queuedFrom(entry, fromIt)))];
   const models = made.filter((step) => Object.keys(step.record.outputs).some(isAModelFile));
   const picture = settled.length
     ? [`Its approval settles ${settled.length === 1 ? "the picture" : "the pictures"} (${named(settled)}).`]
@@ -156,18 +155,21 @@ export function saidIfApproved(
 
 export function sayingWhatWasApproved<Item extends StepOfAnAsset>(
   store: string,
-  before: NotedReview[],
   approved: Item[],
+  wasThereBefore: (review: NotedReview) => boolean,
 ): (Item & { when_approved?: string })[] {
+  const after = orNothing(() => readReviews(store));
+  if (!after) return approved;
+  const reviews = { before: after.filter(wasThereBefore), after };
   return approved.map((item) => {
-    const said = orNothing(() => saidOfAnAddedModel(store, item, { before, after: readReviews(store) }));
+    const said = orNothing(() => saidOfAnAddedModel(store, item, reviews));
     return { ...item, ...(said ? { when_approved: said } : {}) };
   });
 }
 
-function orNothing(say: () => string | undefined): string | undefined {
+function orNothing<Found>(find: () => Found): Found | undefined {
   try {
-    return say();
+    return find();
   } catch {
     return undefined;
   }

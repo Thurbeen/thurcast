@@ -15,7 +15,7 @@ import { createProject } from "./onboarding.ts";
 import { currentBeside } from "./asset-current.ts";
 import { assetLine } from "./asset-line.ts";
 import { sayingWhatWasApproved } from "../../core/src/final-model.ts";
-import { readReviews } from "../../core/src/runner/review-log.ts";
+import { isTheSameEntry, type NotedReview, readReviews } from "../../core/src/runner/review-log.ts";
 import { assetSteps, compareVersions, versionNumber, versionOrOrigin } from "./asset-versions.ts";
 import { assetTimeline, findings, newestPicture, Refused, reviewState } from "./review.ts";
 import {
@@ -216,8 +216,11 @@ async function reviewStage(scope: Scope, body: unknown) {
   const before = readReviews(store);
   const recorded = await stageReview(scope.config, body, scope.agentTask, scope.said);
   if (recorded.decision === "redo") return recorded;
+  const wasThereBefore = (review: NotedReview) =>
+    review.asset !== recorded.asset || before.some(isTheSameEntry(review));
   try {
-    const [said = recorded] = recorded.decision === "approved" ? sayingWhatWasApproved(store, before, [recorded]) : [];
+    const [said = recorded] =
+      recorded.decision === "approved" ? sayingWhatWasApproved(store, [recorded], wasThereBefore) : [];
     return { ...said, ...currentBeside(scope, recorded.asset) };
   } catch (error) {
     return { ...recorded, current_version_unknown: (error as Error).message };
