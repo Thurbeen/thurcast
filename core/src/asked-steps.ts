@@ -53,25 +53,23 @@ const hasFailed = (plan: StagePlan) =>
   (plan.kind === "waiting" && plan.blockedByFailure === true) ||
   (plan.kind === "runnable" && (plan.previous?.state === "failed" || plan.previous?.state === "stopped"));
 
-export function stepsThatFollow({ batch, state, plans }: Planned, { round, stage }: StepOfRound): Batch["stages"] {
-  if (!WILL_RUN.has(state)) return [];
+function stagesThatFollow({ batch, state, plans }: Planned, { round, stage }: StepOfRound): boolean {
+  if (!WILL_RUN.has(state)) return false;
   const planOf = new Map(plans.map((plan) => [plan.stage, plan]));
   const made = planOf.get(stage);
-  if (made?.kind !== "done" || made.round !== round) return [];
+  if (made?.kind !== "done" || made.round !== round) return false;
   const last = batch.stages.findIndex((each) => each.stage === batch.stop_after);
   const comesFromIt = new Set([stage]);
   const steps = last < 0 ? batch.stages : batch.stages.slice(0, last + 1);
-  return steps.filter(({ stage: next, needs }) => {
+  return steps.some(({ stage: next, needs, gate }) => {
+    const asksForAModel = gate === "owner" && willMakeAModel(next);
     const plan = planOf.get(next);
     const canStart = needs.every((need) => planOf.get(need)?.kind === "done" || comesFromIt.has(need));
     if (!plan || hasFailed(plan) || !canStart || !needs.some((need) => comesFromIt.has(need))) return false;
     comesFromIt.add(next);
-    return plan.kind !== "done";
+    return plan.kind !== "done" && asksForAModel;
   });
 }
-
-const stagesThatFollow = (planned: Planned, step: StepOfRound): boolean =>
-  stepsThatFollow(planned, step).some(({ stage, gate }) => gate === "owner" && willMakeAModel(stage));
 
 const isOpenAt = (gate: Gate, { state }: StageRecord) =>
   RANK[state] >= RANK.checked && RANK[state] < RANK[GATE_NEEDS[gate]];

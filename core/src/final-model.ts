@@ -1,12 +1,13 @@
-import { entriesOf, plannedFrom, stepsThatFollow, undecidedIn } from "./asked-steps.ts";
+import { entriesOf, type Planned, plannedFrom, undecidedIn } from "./asked-steps.ts";
 import { keptVersion } from "./current-version.ts";
-import type { Manifest } from "./documents.ts";
+import type { Manifest, StageRecord } from "./documents.ts";
 import { ADDED_MODEL_TOOL } from "./result-type.ts";
 import { isSameStep, type StepOfRound, whatReviewAsks } from "./review-asks.ts";
 import { own } from "./runner/files.ts";
-import { applyReviews, loadManifest, readReviews, withItsOwnRecords } from "./runner/plan.ts";
+import { applyReviews, isProduced, loadManifest, readReviews, withItsOwnRecords } from "./runner/plan.ts";
 import type { QueueEntry } from "./runner/schema.ts";
 import type { NotedReview } from "./runner/review-log.ts";
+import { mediaOf } from "./media.ts";
 import { coveringVersion, isAPlainPicture } from "./two-decisions.ts";
 import { fixedNumbers } from "./version-numbers.ts";
 import { versionsOf } from "./versions.ts";
@@ -18,6 +19,32 @@ const recordOf = ({ rounds }: Manifest, { round, stage }: StepOfRound) => own(ow
 
 const isAddedModel = (manifest: Manifest, step: StepOfRound) =>
   recordOf(manifest, step)?.tool.name === ADDED_MODEL_TOOL;
+
+const isAModelFile = (path: string) => mediaOf(path) === "model";
+
+function queuedFrom({ batch, state, plans }: Planned, { round, stage }: StepOfRound): string[] {
+  const planOf = new Map(plans.map((plan) => [plan.stage, plan]));
+  const made = planOf.get(stage);
+  if (state === "done" || made?.kind !== "done" || made.round !== round) return [];
+  const last = batch.stages.findIndex((each) => each.stage === batch.stop_after);
+  const steps = last < 0 ? batch.stages : batch.stages.slice(0, last + 1);
+  const comesFromIt = new Set([stage]);
+  for (const each of steps) if (each.needs.some((need) => comesFromIt.has(need))) comesFromIt.add(each.stage);
+  comesFromIt.delete(stage);
+  const why = state === "stopped" || state === "failed" ? ` (its batch is ${state})` : "";
+  return [...comesFromIt].filter((each) => planOf.get(each)?.kind !== "done").map((each) => `${each}${why}`);
+}
+
+function modelsMadeFrom({ rounds }: Manifest, files: string[]): StepOfRound[] {
+  const isFromIt = (record: StageRecord) =>
+    isProduced(record) &&
+    record.tool.name !== ADDED_MODEL_TOOL &&
+    Object.keys(record.outputs).some(isAModelFile) &&
+    Object.values(record.inputs).some((sha256) => files.includes(sha256));
+  return Object.entries(rounds).flatMap(([round, { stages }]) =>
+    Object.entries(stages).flatMap(([stage, record]) => (isFromIt(record) ? [{ round, stage }] : [])),
+  );
+}
 
 function openWith(store: string, stored: Manifest, entries: QueueEntry[], reviews: NotedReview[]) {
   const manifest = withItsOwnRecords(stored);
@@ -32,6 +59,7 @@ function openWith(store: string, stored: Manifest, entries: QueueEntry[], review
   };
   return {
     planned,
+    isApproved: (step: StepOfRound) => recordOf(manifest, step)?.state === "approved",
     pictures: undecided.waiting.filter(
       (step) => isPicture(step) && coveringVersion(versions, undecided.approvedIn3d, step) === undefined,
     ),
@@ -63,22 +91,18 @@ export function saidOfAnAddedModel(
     reviews.after.filter((entry) => entry.asset === asset && isSameStep(step)(entry)).length >
     reviews.before.filter((entry) => entry.asset === asset && isSameStep(step)(entry)).length;
   const settled = before.pictures.filter((step) => !now.pictures.some(isSameStep(step)) && !wasDecidedItself(step));
-  const itsFiles = new Set(Object.values(record.outputs));
-  const madeFromIt = now.asks.filter((step) =>
-    Object.values(recordOf(manifest, step)?.inputs ?? {}).some((sha256) => itsFiles.has(sha256)),
-  );
-  const following = [
-    ...now.planned.flatMap((entry) => stepsThatFollow(entry, model).map(({ stage }) => stage)),
-    ...madeFromIt.map((step) => named([step])),
-  ];
+  const queued = [...new Set(now.planned.flatMap((entry) => queuedFrom(entry, model)))];
+  const made = modelsMadeFrom(manifest, Object.values(record.outputs));
   const picture = settled.length
-    ? `Its approval settles ${settled.length === 1 ? "the picture" : "the pictures"} (${named(settled)}).`
-    : "It settles no picture.";
+    ? [`Its approval settles ${settled.length === 1 ? "the picture" : "the pictures"} (${named(settled)}).`]
+    : ["It settles no picture."];
   return [
-    following.length
-      ? `This model was made outside Thurcast, and more follows from it: ${[...new Set(following)].join(", ")}.`
+    queued.length || made.length
+      ? "This model was made outside Thurcast."
       : "This model is final: it was made outside Thurcast, and no step follows.",
-    picture,
+    ...(queued.length ? [`Queued from it: ${queued.join(", ")}.`] : []),
+    ...(made.length ? [`Already made from it: ${named(made)}.`] : []),
+    ...(before.isApproved(model) ? [] : picture),
     ...stillWaiting(now.asks),
     ...stillWaiting(now.withoutFile, "but cannot be judged: its file is missing"),
   ].join(" ");
@@ -108,9 +132,8 @@ export function sayingWhatWasApproved<Item extends StepOfAnAsset>(
   before: NotedReview[],
   approved: Item[],
 ): (Item & { when_approved?: string })[] {
-  const after = readReviews(store);
   return approved.map((item) => {
-    const said = orNothing(() => saidOfAnAddedModel(store, item, { before, after }));
+    const said = orNothing(() => saidOfAnAddedModel(store, item, { before, after: readReviews(store) }));
     return { ...item, ...(said ? { when_approved: said } : {}) };
   });
 }

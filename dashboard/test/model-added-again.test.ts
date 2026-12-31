@@ -188,6 +188,7 @@ test("a picture whose file is gone is not said to ask", async () => {
 
 const FINAL = "This model is final: it was made outside Thurcast, and no step follows.";
 const SETTLES = `${FINAL} Its approval settles the picture (concept of r1).`;
+const rigged = await writeGlb(outside, "rigged", [cube()], { translation: [0, 9, 0] });
 const APPROVED_MODEL = { when_approved: SETTLES };
 
 async function aModelOfThePicture(round = "r1"): Promise<Added> {
@@ -272,19 +273,55 @@ test("after a redo the approval still says that it settled the picture", async (
   assert.deepEqual(asked(), []);
 });
 
+function queueRigOn({ round }: Added, needs: string[] = []) {
+  const queue = join(at.world.store, "_pipeline", "queue");
+  const queued = readdirSync(queue).map((file) => JSON.parse(readFileSync(join(queue, file), "utf8")).batch as Batch);
+  const made = queued.find((each) => each.round === round) as Batch;
+  const others = needs.map((name) => stage(name));
+  const copies = { "rig.glb": rigged };
+  const rig = stage("rig", { needs: ["game", ...needs], params: { copies } });
+  const later = batch(at.world, "later", made.assets, [...made.stages, ...others, rig], { round });
+  answer(at, "batch", "add", fileOf("later.json", { ...later, workers: { ...later.workers, ...made.workers } }));
+}
+
 test("a queued step that needs the model is named, and the model is not called final", async () => {
+  at = emptyProject();
+  const added = answer<Added>(at, ...(await newModel()), "--kind", "item");
+  queueRigOn(added, ["skeleton"]);
+  const said = approve(added);
+  assert.ok(said.includes("This model was made outside Thurcast. Queued from it: rig. It settles no picture."), said);
+  assert.doesNotMatch(said, /final/);
+
+  at = emptyProject();
+  const held = answer<Added>(at, ...(await newModel()), "--kind", "item");
+  queueRigOn(held);
+  answer(at, "batch", "stop", "later", "--reason", "not now");
+  assert.ok(approve(held).includes("Queued from it: rig (its batch is stopped)."));
+});
+
+test("a model already made from it is named, and the same file added again is not taken for one", async () => {
+  at = emptyProject();
+  const added = answer<Added>(at, ...(await newModel()), "--kind", "item");
+  queueRigOn(added);
+  approve(added);
+  answer(at, "batch", "run", "later");
+  answer(at, ...["review", "redo", ASSET, added.round, "game", "--comment", "rounder"], ...shownNow(at, ASSET, "game"));
+  assert.ok(approve(added).includes(`Already made from it: rig of ${added.round}.`));
+
+  at = emptyProject();
+  const sameFile = await newModel();
+  const first = answer<Added>(at, ...sameFile, "--kind", "item");
+  const seen = shownNow(at, ASSET, "game");
+  answer(at, ...sameFile.slice(0, -1), picture());
+  assert.ok(lines(at, "review", "approve", ASSET, first.round, "game", ...seen).includes(FINAL));
+});
+
+test("an approval sent twice does not say the second time that it settled nothing", async () => {
   at = emptyProject();
   draw("r1", "concept", ["concept.png"]);
   const added = await aModelOfThePicture();
-  const queue = join(at.world.store, "_pipeline", "queue");
-  const queued = readdirSync(queue).map((file) => JSON.parse(readFileSync(join(queue, file), "utf8")).batch as Batch);
-  const made = queued.find(({ round }) => round === added.round) as Batch;
-  const rig = stage("rig", { needs: ["game"] });
-  const later = batch(at.world, "later", made.assets, [...made.stages, rig], { round: added.round });
-  answer(at, "batch", "add", fileOf("later.json", { ...later, workers: { ...later.workers, ...made.workers } }));
-  const said = approve(added);
-  assert.ok(said.includes("This model was made outside Thurcast, and more follows from it: rig."), said);
-  assert.doesNotMatch(said, /final/);
+  approve(added);
+  assert.doesNotMatch(approve(added), /settles/);
 });
 
 test("it names whatever still waits: a picture held back by a kept version, and a newer model", async () => {
