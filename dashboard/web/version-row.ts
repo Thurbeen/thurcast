@@ -95,7 +95,7 @@ export type LineEntry = {
 export type AssetLine = {
   asset: string;
   current: number | null;
-  kept_version?: { version: number; kept_at: string; kept_by: string; session?: string };
+  kept_version?: { version: number; kept_at: string; kept_by: string; session?: string; said?: string };
   versions: LineEntry[];
   attached: AttachedEntry[];
   shown_on: { asset: string; version: number; attached_at: string }[];
@@ -107,6 +107,7 @@ export type AttachedEntry = {
   reason: string;
   attached_at: string;
   attached_by: string;
+  said?: string;
   after: number | null;
   made: MadeEntry | null;
   still: string | null;

@@ -25,7 +25,7 @@ function question({ asset, from, version, isSending, problem }: NonNullable<type
 }
 
 export function attachedReading(asset: string, entry: AttachedEntry, { origin, compare }: AttachedLinks): string {
-  const { from, version, reason, attached_at, attached_by, made } = entry;
+  const { from, version, reason, attached_at, attached_by, made, said } = entry;
   const by = attached_by.startsWith("owner") ? `you${saidThrough(attached_by)}` : attached_by;
   const madeOn = made ? `, on ${dayOf(made.at)}` : "";
   const beside = compare
@@ -37,6 +37,7 @@ export function attachedReading(asset: string, entry: AttachedEntry, { origin, c
       `made as <a data-nav href="${esc(origin)}">${esc(from)}</a>, Version ${version}${madeOn} · attached on ${dayOf(attached_at)} by ${esc(by)}`,
     ],
     ["Because", `“${esc(reason)}”`],
+    ...(said ? [["Said", esc(said)]] : []),
     ["Changed", `<span class="not-recorded">not compared: made under another name</span>${beside}`],
     ["Made with", made?.made_with ? madeWithRow(made.made_with) : NOT_RECORDED],
   ];

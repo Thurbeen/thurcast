@@ -27,6 +27,7 @@ const PHONE = viewportOf("phone-390");
 const LIVE_UPDATE_MS = 20_000;
 const VERSIONS_RETRY_MS = 5000;
 const ATTACHED = join("_pipeline", "attached.json");
+const WORDS = join("_pipeline", "stated-decisions.jsonl");
 const REASON = "the violet glass test that led to the new style";
 const ORIGIN = `${STYLE_TEST}@1`;
 
@@ -118,6 +119,18 @@ describe("Assets: a result made under another name on the line of an asset", {
         "nothing on it approves, regenerates or makes current",
       );
     });
+
+  test("the words of the person stand beside the result they attached", async () => {
+    const attached_by = "owner, through session lamp-chat";
+    saveAttached(at.world.store, "lantern", [{ ...link, attached_by }]);
+    const said = { at: link.attached_at, by: attached_by, decision: "asset attach", named: ["lantern", STYLE_TEST] };
+    writeFileSync(join(at.world.store, WORDS), `${JSON.stringify({ ...said, words: "yes, <i>there</i>" })}\n`);
+    await openAttached();
+    assert.match(await browser.evaluate<string>(READING), /Said“yes, <i>there<\/i>”/);
+    rmSync(join(at.world.store, WORDS));
+    await openAttached();
+    assert.match(await browser.evaluate<string>(READING), /Saidwords not recorded/);
+  });
 
   test("its 3D model is shown, and N and P step through it", async () => {
     await openAttached(LAPTOP, "3d");

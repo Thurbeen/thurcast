@@ -94,7 +94,8 @@ function change(scope: Scope, { asset, version: wanted, session, said, after: sh
       });
   }
   const { current, versions: after } = isTheSame ? { current: was, versions } : assetLine(scope, asset);
-  const written = said && !isTheSame ? recordWords(store, said, "asset current", [asset]) : {};
+  const kept_at = keptVersion(store, asset)?.kept_at ?? null;
+  const written = said && !isTheSame ? recordWords(store, said, "asset current", [asset], kept_at ?? undefined) : {};
   const before = kept ? String(kept.version) : "--newest";
   return {
     asset,
@@ -103,7 +104,7 @@ function change(scope: Scope, { asset, version: wanted, session, said, after: sh
     was_kept: kept !== undefined,
     follows_newest: wanted === "newest",
     changed: !isTheSame,
-    kept_at: keptVersion(store, asset)?.kept_at ?? null,
+    kept_at,
     newer: versions.map(({ version }) => version).filter((version) => current !== null && version > current),
     state: after.find(({ version }) => version === current)?.state ?? null,
     by: isTheSame && kept ? keptBy(kept) : by,

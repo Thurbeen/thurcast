@@ -1,7 +1,7 @@
 import { type Origin, attachedTo, type ShownOn, shownOn } from "../../core/src/attached.ts";
 import { type Place, placeOf } from "../../core/src/bulk.ts";
 import { ContractError } from "../../core/src/contract.ts";
-import { keptVersion } from "../../core/src/current-version.ts";
+import { keptBy, keptVersion } from "../../core/src/current-version.ts";
 import type { Manifest } from "../../core/src/documents.ts";
 import { whatReviewAsks } from "../../core/src/review-asks.ts";
 import { undecidedSteps } from "../../core/src/asked-steps.ts";
@@ -10,6 +10,7 @@ import { applyReviews, asRecorded, loadManifest, readReviews, withItsOwnRecords 
 import { readQueue } from "../../core/src/runner/queue.ts";
 import type { QueueEntry } from "../../core/src/runner/schema.ts";
 import type { AttachedResult } from "../../core/src/schema/attached.ts";
+import type { KeptVersion } from "../../core/src/schema/current.ts";
 import {
   type LineEntry,
   type ResultFile,
@@ -26,6 +27,7 @@ import type { Config } from "./config.ts";
 import { Refused } from "./review.ts";
 import { clipReader, clipsShown, type MovedSince, movedIn, type WithClips } from "./line-clips.ts";
 import { commandIn, storeOf } from "./scope.ts";
+import { saidWith, statedRecord } from "./stated.ts";
 import { type ModelPreview, previewsOf, type SmallPreview, smallOf } from "./model-previews.ts";
 
 type ShownPreview = { address: string; tag: SmallPreview["tag"] | null } & Partial<Pick<ModelPreview, "shows">>;
@@ -40,8 +42,10 @@ export type AttachedEntry = AttachedResult & {
   made: UnmovedEntry | null;
   still: string | null;
   not_read?: string;
+  said?: string;
 };
-export type AssetLine = Omit<VersionLine, "versions"> & {
+export type AssetLine = Omit<VersionLine, "versions" | "kept_version"> & {
+  kept_version?: KeptVersion & { said?: string };
   versions: PlacedEntry[];
   attached: AttachedEntry[];
   shown_on: ShownOn[];
@@ -155,10 +159,28 @@ function stillHere(scope: Scope, { made }: ReadOrigin): string | null {
   return still !== null && placeOf(storeOf(scope), still) !== "missing" ? still : null;
 }
 
+type StatedRecord = ReturnType<typeof statedRecord>;
+const saidIn = (said: string | undefined) => (said === undefined ? {} : { said });
+
+const saidOfTheLink = (
+  record: StatedRecord,
+  asset: string,
+  { from, attached_at: at, attached_by: by }: AttachedResult,
+) => saidIn(saidWith(record, { at, by, decision: "asset attach", named: [asset, from] }));
+
+function withItsWords(store: string, asset: string, kept: KeptVersion): NonNullable<AssetLine["kept_version"]> {
+  const decided = { at: kept.kept_at, by: keptBy(kept), decision: "asset current", named: [asset] };
+  return { ...kept, ...saidIn(saidWith(statedRecord(store), decided)) };
+}
+
 function attachedEntries(scope: Scope, asset: string, versions: UnmovedEntry[]): AttachedEntry[] {
   const readOrigin = originReader(scope);
-  return attachedTo(storeOf(scope), asset)
-    .map((attached) => ({ ...attached, ...readOrigin(attached) }))
+  const store = storeOf(scope);
+  const attached = attachedTo(store, asset);
+  if (!attached.length) return [];
+  const record = statedRecord(store);
+  return attached
+    .map((link) => ({ ...link, ...readOrigin(link), ...saidOfTheLink(record, asset, link) }))
     .sort((one, other) => placeInTime(one) - placeInTime(other))
     .map((entry) => ({
       ...entry,
@@ -183,6 +205,7 @@ export const assetLine = (scope: Scope, asset: string): AssetLine =>
     const { line, entries, placing } = placedLine(scope, asset);
     return {
       ...line,
+      ...(line.kept_version ? { kept_version: withItsWords(storeOf(scope), asset, line.kept_version) } : {}),
       versions: withWhatMoved(entries, placing),
       ...linksOf(scope, asset, entries),
     };

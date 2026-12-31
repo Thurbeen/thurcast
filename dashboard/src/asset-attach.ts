@@ -63,7 +63,7 @@ const attach = (scope: Scope, link: Link, reason: string, said: Said): Promise<A
       attached: added,
       already: wanted.filter(isAttached),
       back: added.length && (only || isAllOfIt) ? commandIn(scope, `asset detach ${asset} ${from}${only}`) : null,
-      ...(added.length ? recordWords(store, said, "asset attach", [asset, from]) : {}),
+      ...(added.length ? recordWords(store, said, "asset attach", [asset, from], attached_at) : {}),
     };
   });
 

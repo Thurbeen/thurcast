@@ -10,9 +10,11 @@ export const isAnAgentsChoice = ({ by }: { by: string }): boolean =>
 
 const THROUGH_AN_AGENT = `${OWNER}, through `;
 
+export const WORDS_NOT_RECORDED = "words not recorded";
+
 export function saidAs({ by, words }: { by: string; words?: string }): string | undefined {
   if (words) return `“${words}”`;
-  return by.startsWith(THROUGH_AN_AGENT) ? "words not recorded" : undefined;
+  return by.startsWith(THROUGH_AN_AGENT) ? WORDS_NOT_RECORDED : undefined;
 }
 
 export const decidedBy = (agentTask: string | undefined): string =>
