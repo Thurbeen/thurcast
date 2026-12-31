@@ -14,6 +14,7 @@ import { inbox } from "./inbox.ts";
 import { createProject } from "./onboarding.ts";
 import { currentBeside } from "./asset-current.ts";
 import { assetLine } from "./asset-line.ts";
+import { saidWhenApproved } from "../../core/src/asked-steps.ts";
 import { assetSteps, compareVersions, versionNumber, versionOrOrigin } from "./asset-versions.ts";
 import { assetTimeline, findings, newestPicture, Refused, reviewState } from "./review.ts";
 import {
@@ -209,11 +210,22 @@ async function pick({ config, agentTask, said }: Scope, body: unknown) {
   };
 }
 
+function saidOnApproval({ config }: Scope, { asset, round, stage }: Input): string | undefined {
+  if (typeof asset !== "string" || typeof round !== "string" || typeof stage !== "string") return undefined;
+  try {
+    return saidWhenApproved(config.store, asset, { round, stage });
+  } catch {
+    return undefined;
+  }
+}
+
 async function reviewStage(scope: Scope, body: unknown) {
+  const { asset, round, stage, decision } = (body ?? {}) as Input;
+  const said = decision === "approved" ? saidOnApproval(scope, { asset, round, stage }) : undefined;
   const recorded = await stageReview(scope.config, body, scope.agentTask, scope.said);
   if (recorded.decision === "redo") return recorded;
   try {
-    return { ...recorded, ...currentBeside(scope, recorded.asset) };
+    return { ...recorded, ...(said ? { when_approved: said } : {}), ...currentBeside(scope, recorded.asset) };
   } catch (error) {
     return { ...recorded, current_version_unknown: (error as Error).message };
   }

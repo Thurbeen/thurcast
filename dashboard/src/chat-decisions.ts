@@ -147,7 +147,10 @@ export const CHAT_DECISIONS: Record<string, Command> = {
       ("approves" in result
         ? listLines(result)
         : [
-            ...result.approved.map((item) => `${named(item)}  approved`),
+            ...result.approved.flatMap((item) => [
+              `${named(item)}  approved`,
+              ...(item.when_approved ? [`  ${item.when_approved}`] : []),
+            ]),
             ...leftOutLines(result.left_out),
             ...notRecordedLines(result.not_recorded),
             ...(result.rounds_not_queued ? [`no adapter round was queued: ${result.rounds_not_queued}`] : []),

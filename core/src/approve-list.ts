@@ -34,7 +34,7 @@ import { versionsOf } from "./versions.ts";
 
 export type Selection = { assets: string[]; what?: "picture" | "model" };
 type PictureShown = PictureDecidedToo & { files: Outputs };
-export type ToApprove = Pick<AskedOfAPerson, "asset" | "round" | "stage" | "version"> & {
+export type ToApprove = Pick<AskedOfAPerson, "asset" | "round" | "stage" | "version" | "when_approved"> & {
   what: "picture" | "model";
   outputs: Record<string, string>;
   seen: string;
@@ -93,7 +93,7 @@ const askedNow = (
 ): Asked[] =>
   askedOfAPerson(store, assets.length === 0 ? undefined : assets)
     .map(
-      ({ asset, round, stage, version, group, record, picture, settles }): Asked => ({
+      ({ asset, round, stage, version, group, record, picture, settles, when_approved }): Asked => ({
         asset,
         round,
         stage,
@@ -103,6 +103,7 @@ const askedNow = (
         seen: seenValue(record.outputs, lastDecision({ asset, round, stage })),
         ...(picture ? { picture } : {}),
         ...(settles ? { settles } : {}),
+        ...(when_approved ? { when_approved } : {}),
       }),
     )
     .filter(

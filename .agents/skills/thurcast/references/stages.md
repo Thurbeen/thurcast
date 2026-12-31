@@ -23,6 +23,7 @@
 - `--made-with` and `--licence` record what made the model and its licence. Pass only what the person told you; without them the record says only that it was made outside.
 - The `.glb` must hold its textures and must not be packed with Draco, Meshopt or KTX2.
 - While a run works on the store, the answer says `queued` and gives the `batch run` command to use once that run is over.
+- The approval of this model is the last decision on it. Its answer says that the model is final, whether the approval settled the picture, and that no step follows: tell the person so.
 - A redo cannot make this model again: fix it where it was made and add the new file with the same command.
 
 ## A step of your own

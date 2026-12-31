@@ -5,7 +5,7 @@ import { inspectImage } from "./references/images.ts";
 import { bytesOf, copied, keepCopies, type Pinned, pinsOf } from "./pinned-copies.ts";
 import { mediaOf } from "./media.ts";
 import { needsAPick } from "./needs-a-pick.ts";
-import { ADDED_MODEL_STAGE } from "./result-type.ts";
+import { ADDED_MODEL_STAGE, ADDED_MODEL_TOOL } from "./result-type.ts";
 import { isAPicture, type StepOfRound } from "./two-decisions.ts";
 import { loadManifest } from "./runner/plan.ts";
 import { assertRunnerStore, nextBatchName, readQueue, Refusal } from "./runner/queue.ts";
@@ -13,7 +13,6 @@ import type { Batch } from "./runner/schema.ts";
 import { assertAssetName } from "./runner/names.ts";
 import type { PinnedFile } from "./workers/klein/style.ts";
 
-const WORKER = "added-model";
 const PICTURES = new Set([".png", ".jpg", ".jpeg", ".webp"]);
 
 const GLB_MAGIC = "glTF";
@@ -134,9 +133,9 @@ export async function addedModelBatch(
       project,
       round: name,
       workers: {
-        [WORKER]: {
-          transport: { kind: "in-process", stage: WORKER },
-          tool: { name: WORKER, version: "1.0.0" },
+        [ADDED_MODEL_TOOL]: {
+          transport: { kind: "in-process", stage: ADDED_MODEL_TOOL },
+          tool: { name: ADDED_MODEL_TOOL, version: "1.0.0" },
           image: null,
           variants: { default: { min_vram_mib: 0 } },
         },
@@ -144,7 +143,7 @@ export async function addedModelBatch(
       stages: [
         {
           stage: ADDED_MODEL_STAGE,
-          worker: WORKER,
+          worker: ADDED_MODEL_TOOL,
           needs: [],
           params: {},
           gate: "owner",

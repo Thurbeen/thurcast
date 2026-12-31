@@ -5,6 +5,8 @@ import { beforeEach, describe, test } from "node:test";
 import { keepVersion } from "../../core/src/current-version.ts";
 import { cube, scratchFolder, writeGlb, writePng } from "../../core/test/mesh/shapes.ts";
 import { batch, readManifestJson, stage } from "../../core/test/runner/support.ts";
+import { type RunningDashboard, startDashboard } from "./dashboard-server.ts";
+import { Browser, findChromium, VIEWPORTS, type Viewport } from "./browser.ts";
 import { answer, emptyProject, fileOf, lines, refusal, shownIn, shownNow, type Side } from "./command-support.ts";
 
 type Added = { round: string; still_asks?: string; approving_settles_it?: boolean; state: string; reason?: string };
@@ -181,4 +183,100 @@ test("a picture whose file is gone is not said to ask", async () => {
   rmSync(join(at.world.store, ASSET, "concept", "r1"), { recursive: true });
   const added = answer<Added>(at, ...(await newModel()), "--picture", picture());
   assert.equal(added.still_asks, undefined);
+});
+
+const FINAL = "The model is final: it was made outside Thurcast, and no step follows.";
+const SETTLES = `${FINAL} Its approval settles the picture (concept of r1).`;
+const APPROVED_MODEL = { when_approved: SETTLES };
+
+async function aModelOfThePicture(round = "r1"): Promise<Added> {
+  const drawing = join(at.world.store, ASSET, "concept", round, "concept.png");
+  return answer<Added>(at, ...(await newModel()), "--picture", drawing);
+}
+
+const approve = ({ round }: Added) =>
+  lines(at, "review", "approve", ASSET, round, "game", ...shownNow(at, ASSET, "game"));
+
+test("the approval of an added model says that it is final, that it settled the picture and that no step follows", async () => {
+  at = emptyProject();
+  draw("r1", "concept", ["concept.png"]);
+  const said = approve(await aModelOfThePicture());
+  assert.ok(said.includes(SETTLES), said);
+  assert.deepEqual(asked(), []);
+});
+
+test("it says so too when no picture waited, and when another picture keeps its own decision", async () => {
+  at = emptyProject();
+  draw("r1", "concept", ["concept.png"]);
+  answer(at, "review", "approve", ASSET, "r1", "concept", ...shownNow(at, ASSET, "concept"));
+  assert.ok(approve(await aModelOfThePicture()).includes(`${FINAL} No picture waited for a decision.`));
+
+  at = emptyProject();
+  draw("r1", "concept", ["concept.png"]);
+  draw("r2", "concept", ["concept.png"]);
+  const said = approve(await aModelOfThePicture());
+  assert.ok(said.includes(`${FINAL} It does not settle concept of r2, which keeps a decision of its own.`), said);
+  assert.deepEqual(asked(), ["r2/concept"]);
+});
+
+test("a list of approvals says it beside the added model, and a redo or a model made here says nothing of it", async () => {
+  at = emptyProject();
+  draw("r1", "concept", ["concept.png"]);
+  const { round } = await aModelOfThePicture();
+  const redone = lines(
+    at,
+    "review",
+    "redo",
+    ASSET,
+    round,
+    "game",
+    "--comment",
+    "rounder",
+    ...shownNow(at, ASSET, "game"),
+  );
+  assert.doesNotMatch(redone, /final/);
+
+  at = emptyProject();
+  draw("r1", "concept", ["concept.png"]);
+  await aModelOfThePicture();
+  const { listed } = answer<{ listed: string }>(at, "approve", ASSET, "--dry-run");
+  const { approved } = answer<{ approved: { when_approved?: string }[] }>(
+    at,
+    ...["approve", ASSET, "--listed", listed, "--words", "yes, that one", "--session", "lamp-chat"],
+  );
+  assert.deepEqual(
+    approved.map(({ when_approved }) => ({ when_approved })),
+    [APPROVED_MODEL],
+  );
+
+  at = emptyProject();
+  const made = stage("game", { gate: "owner", params: { copies: { "game.glb": (await newModel())[3] as string } } });
+  answer(
+    at,
+    "batch",
+    "add",
+    fileOf("made.json", batch(at.world, "made", [{ id: ASSET, kind: "item", params: {} }], [made])),
+  );
+  answer(at, "batch", "run", "made");
+  assert.doesNotMatch(approve({ round: "r1", state: "" }), /final/);
+});
+
+test("Review says it in the message with Undo", {
+  skip: findChromium() ? false : "no Chromium found: set CHROME_BIN to run the browser checks",
+}, async (t) => {
+  at = emptyProject();
+  draw("r1", "concept", ["concept.png"]);
+  await aModelOfThePicture();
+  const dashboard: RunningDashboard = await startDashboard(["--config", at.config]);
+  t.after(() => dashboard.server.kill());
+  const browser = await Browser.launch(findChromium() as string);
+  t.after(() => browser.close());
+  await browser.viewport(VIEWPORTS.find(({ name }) => name === "laptop") as Viewport);
+  await browser.open(
+    `${dashboard.base}/p/demo/review?asset=${ASSET}`,
+    "document.querySelector('[data-action=step-approve]')",
+  );
+  await browser.clickAt(".inbox-detail [data-action=step-approve]");
+  const message = await browser.evaluate<string>("document.querySelector('.toasts')?.textContent ?? ''");
+  assert.ok(message.includes(`Approved ${ASSET} and its picture. ${SETTLES}`), message);
 });
