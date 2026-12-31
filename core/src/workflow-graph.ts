@@ -58,7 +58,7 @@ function stageState(run: Run, step: Step): NodeState {
   if (step.state === "done") return "done";
   if (step.state === "failed") return "failed";
   if (step.state === "running") return "running";
-  if (step.state === "stopped") return "blocked";
+  if (step.state === "stopped" || step.replacedChoice) return "blocked";
   return needsOf(run, step).every((need) => settled(run, need)) ? "queued" : "blocked";
 }
 

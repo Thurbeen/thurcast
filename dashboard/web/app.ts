@@ -3668,11 +3668,13 @@ const sentIn = ({ images, comment = "" }: Pick<Held, "images" | "comment">): Sen
   }));
 
 function isMissingIn(inbox: Inbox | undefined): (sent: Sent) => boolean {
-  const waiting = new Set(undecidedIn(inbox).map(tileKey));
+  const asked = new Set((inbox?.groups ?? []).flatMap(({ items }) => items.map(tileKey)));
+  const leftOut = new Set((inbox?.replaced ?? []).map(tileKey));
   const decided = new Map((inbox?.groups ?? []).flatMap((group) => group.decided.map((each) => [tileKey(each), each])));
   return (sent) => {
     const recorded = decided.get(sent.image);
-    return waiting.has(sent.image) || (recorded !== undefined && !isRecordedAs(recorded, sent));
+    if (asked.has(sent.image)) return true;
+    return recorded === undefined ? leftOut.has(sent.image) : !isRecordedAs(recorded, sent);
   };
 }
 

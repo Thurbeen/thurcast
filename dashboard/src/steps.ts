@@ -127,7 +127,7 @@ function sayHowASeedGoesOn({ assets }: StepsReport, { store, batchB }: Config) {
       if (textured) {
         notAsked.because = alreadyTextured(id, textured);
         delete notAsked.next;
-      } else if (!batchB && notAsked.next.includes(" --seed N"))
+      } else if (!batchB && (notAsked.because || notAsked.next.includes(" --seed N")))
         notAsked.next = `${BATCH_B_FIRST}, then ${notAsked.next}`;
     }
 }

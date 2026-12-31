@@ -6,7 +6,7 @@ import { ContractError } from "../contract.ts";
 import type { Manifest, Review, StageRecord, StageState } from "../documents.ts";
 import { missingSetting, readSettings } from "../rental/settings.ts";
 import { readManifest } from "../store.ts";
-import { TRY_INPUT, WINNER_STAGE } from "../seeds.ts";
+import { GATE_2_STAGE, keptSeedIn, keptTryIn, seedOf, TRY_INPUT, WINNER_STAGE } from "../seeds.ts";
 import { sha256OfFileSync } from "./file-hash.ts";
 import { own } from "./files.ts";
 import { type JobIdentity, jobKey } from "./key.ts";
@@ -140,6 +140,7 @@ export type Decision = {
   requestedAt?: string;
   answeredBy?: string;
   chosenBy?: string;
+  choice?: Pick<Review, "comment" | "at">;
 };
 
 const stillHolds = ({ file_was_lost }: NotedReview, onDisk: string | undefined, produced: string) =>
@@ -151,6 +152,7 @@ function decide(store: string, asset: string, record: StageRecord, entries: Note
   const notes: string[] = [];
   const agents = new Set<string>();
   let requestedAt: string | undefined;
+  let choice: Decision["choice"];
   for (const [path, produced] of Object.entries(record.outputs)) {
     const latest = entries.findLast((entry) => path in entry.outputs);
     const voided = (why: string) =>
@@ -164,6 +166,7 @@ function decide(store: string, asset: string, record: StageRecord, entries: Note
         continue;
       }
       decisions.push(latest.decision);
+      choice = { comment: latest.comment, at: latest.at };
       if (isAnAgentsChoice(latest)) agents.add(latest.by);
       if (latest.decision === "redo" && latest.comment) comments.add(latest.comment);
       if (latest.decision === "redo" && (!requestedAt || Date.parse(latest.at) > Date.parse(requestedAt)))
@@ -178,7 +181,7 @@ function decide(store: string, asset: string, record: StageRecord, entries: Note
   if (decisions.includes("redo") && requestedAt)
     return { state: "redo", comment: [...comments].join("; "), requestedAt, ...note };
   const chosen = agents.size ? { chosenBy: [...agents].join(", ") } : {};
-  if (all("approved")) return { state: "approved", comment: "", ...chosen, ...note };
+  if (all("approved")) return { state: "approved", comment: "", ...(choice ? { choice } : {}), ...chosen, ...note };
   if (all("approved", "qa-passed")) return { state: "qa-passed", comment: "", ...note };
   return { state: checksNotPassed(record).length > 0 ? "produced" : "checked", comment: "", ...note };
 }
@@ -259,6 +262,7 @@ export type StagePlan = { batch: Batch; asset: string; stage: string } & (
       redo?: Todo["redo"];
       behindGatesOf?: { round: string; stage: string }[];
       noRunAloneStartsIt?: true;
+      startsFromAReplacedChoice?: true;
     }
 );
 
@@ -345,6 +349,23 @@ export const goesOnWithout = (
   decision: Decision | undefined,
 ): boolean =>
   RANK[record.state] >= RANK.checked && !decision?.note && goesOnWith(store, { asset, stage, round }, record);
+
+function replacedSeedOf(
+  { inputs = {}, approved = [] }: Batch["assets"][number],
+  manifest: Manifest | undefined,
+  decisions: Reviewed["decisions"],
+): string | undefined {
+  const files = Object.values(inputs).flatMap((pins) => Object.values(pins).map(({ file }) => file));
+  for (const { stage, round } of approved) {
+    const cutout = stage === GATE_2_STAGE ? own(own(manifest?.rounds ?? {}, round)?.stages ?? {}, stage) : undefined;
+    const kept = cutout && keptSeedIn(decisions.get(cutout)?.choice?.comment);
+    const ofTheRound = files.filter((file) => file.startsWith(`${stage}/${round}/`));
+    const pinned = new Set(ofTheRound.flatMap((file) => seedOf(file) ?? []));
+    if (kept !== undefined && pinned.size > 0 && !pinned.has(`seed-${kept}`))
+      return `this batch starts from ${[...pinned].join(", ").replaceAll("-", " ")} of round ${round}, and seed ${kept} was kept since`;
+  }
+  return undefined;
+}
 
 function unapprovedOf(
   store: string,
@@ -437,7 +458,7 @@ function planAsset(
     }
     const pins = Object.entries(own(spec.inputs ?? {}, definition.stage) ?? {});
     for (const [name, pinned] of pins) inputs.push({ name, file: pinned.file, sha256: pinned.sha256 });
-    const unpinnedTry = unpinnedTryOf(definition, spec.id, pins, plans.get(WINNER_STAGE));
+    const unpinnedTry = unpinnedTryOf(at, definition, pins, plans.get(WINNER_STAGE), decisions);
     blockedBy ??= unpinnedTry;
     const params = { ...definition.params, ...own(spec.params, definition.stage) };
     const adapter = typeof params.adapter === "string" ? keptAdapter(store, params.adapter) : null;
@@ -492,11 +513,21 @@ function planAsset(
     const done = found !== undefined && isProduced(found.record);
     const stalePin = done ? undefined : stalePinOf(store, spec.id, pins, hashOf);
     const unapproved = done ? undefined : unapprovedOf(store, manifest, spec.approved ?? [], decisions);
+    const replacedSeed = done || batch.regenerates ? undefined : replacedSeedOf(spec, manifest, decisions);
     const sentBack = redo ? { redo } : {};
     const answeredBy = found ? undefined : redone && decisions.get(redone.record)?.answeredBy;
     if (found && done) plans.set(definition.stage, { ...at, kind: "done", ...found });
     else if (redone && answeredBy) plans.set(definition.stage, { ...at, kind: "done", ...redone, answeredBy });
     else if (unapproved) plans.set(definition.stage, { ...at, kind: "waiting", reason: unapproved, ...sentBack });
+    else if (replacedSeed)
+      plans.set(definition.stage, {
+        ...at,
+        kind: "waiting",
+        reason: replacedSeed,
+        startsFromAReplacedChoice: true,
+        noRunAloneStartsIt: true,
+        ...sentBack,
+      });
     else if (stalePin)
       plans.set(definition.stage, { ...at, kind: "waiting", reason: stalePin, blockedByFailure: true, ...sentBack });
     else if (failed.has(key)) plans.set(definition.stage, { ...at, kind: "failed", error: failed.get(key) ?? "" });
@@ -550,15 +581,21 @@ function redoneStep(placed: PlacedStep[], stage: string, decisions: Reviewed["de
 }
 
 function unpinnedTryOf(
+  { batch, asset }: Pick<StagePlan, "batch" | "asset">,
   definition: Batch["stages"][number],
-  asset: string,
   pins: [string, { sha256: string }][],
   winner: StagePlan | undefined,
+  decisions: Reviewed["decisions"],
 ): string | undefined {
   if (!definition.needs.includes(WINNER_STAGE) || winner?.kind !== "done") return undefined;
   const tries = pins.filter(([name]) => TRY_INPUT.test(name));
   const [only] = tries;
-  if (tries.length === 1 && only && winner.record.inputs[only[0]] === only[1].sha256) return undefined;
+  const kept = keptTryIn(decisions.get(winner.record)?.choice?.comment);
+  const pinned = Number(TRY_INPUT.exec(only?.[0] ?? "")?.[1]);
+  if (tries.length === 1 && only && winner.record.inputs[only[0]] === only[1].sha256) {
+    if (batch.regenerates || kept === undefined || kept === pinned) return undefined;
+    return `${definition.stage} pins try ${pinned}, and try ${kept} was kept since: approve the winner with thurcast winner approve ${asset} ${winner.round} --try ${kept}`;
+  }
   return `${definition.stage} pins no shape try of this winner: approve the winner with thurcast winner approve ${asset} ${winner.round} [--try <n>]`;
 }
 

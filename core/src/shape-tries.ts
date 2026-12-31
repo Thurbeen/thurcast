@@ -13,7 +13,7 @@ import { recordReview } from "./runner/reviews.ts";
 import type { QueueEntry, Worker } from "./runner/schema.ts";
 import type { BeforeWriting } from "./seen.ts";
 import type { After } from "./decided-since.ts";
-import { SHAPE_STAGE, TEXTURE_STAGE, TRY_INPUT, WINNER_STAGE } from "./seeds.ts";
+import { keptTryComment, SHAPE_STAGE, TEXTURE_STAGE, TRY_INPUT, WINNER_STAGE } from "./seeds.ts";
 import { fileIn } from "./bulk.ts";
 
 export { SHAPE_STAGE, TEXTURE_STAGE, WINNER_STAGE };
@@ -116,10 +116,6 @@ export function approveWinner(
   const entry = batchOfTheWinner(store, asset, round, record.run?.batch);
   if (isHeld(runnerLockName(store)))
     throw new Refusal(`a runner is working on the store: approve the winner of ${asset} again once it stops`);
-  const automatic =
-    winner === scores.automatic
-      ? `automatic try ${winner}`
-      : `picked try ${winner} over the automatic try ${scores.automatic}`;
   const batch = parseBatch(
     {
       ...entry.batch,
@@ -148,7 +144,7 @@ export function approveWinner(
       round,
       stage: WINNER_STAGE,
       decision: "approved",
-      comment: comment?.trim() ? `${automatic}: ${comment.trim()}` : automatic,
+      comment: keptTryComment(winner, scores.automatic, comment),
       by,
       ...(words ? { words } : {}),
     },
