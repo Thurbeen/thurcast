@@ -78,6 +78,7 @@ def test_run_list_is_the_app_command_and_run_dir_is_the_old_asset_run():
     assert cli.app_command(["idea", "add", "lamp.png"])
     assert cli.app_command(["reference", "add", "lamp.png"])
     assert cli.app_command(["direction", "show"])
+    assert cli.app_command(["decision", "list"])
     assert not cli.app_command(["asset", "new", "create"])
     assert cli.app_command(["run", "--help"])
     assert cli.app_command(["--check", "settings", "set", "store", "/new"])
@@ -126,6 +127,7 @@ def app_commands() -> list[str]:
             "regenerate-commands.ts",
             "dismiss-command.ts",
             "chat-decisions.ts",
+            "decision-list.ts",
             "missing-files.ts",
         )
     )

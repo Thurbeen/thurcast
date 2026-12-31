@@ -116,8 +116,21 @@ const resultLines = ({ results }: Pick<PlacedEntry, "results">) =>
 
 const indented = (lines: string[]) => lines.map((line) => `     ${line}`);
 
-function attachedLines({ from, version, reason, attached_at, attached_by, made, not_read }: AttachedEntry): string[] {
-  const attachedOn = `attached on ${dayOf(attached_at)} by ${attached_by} because ${quoted(reason)}`;
+export const onOneLine = (text: string) => text.replace(/\s*[\r\n]\s*/g, " ");
+
+const saidText = ({ said }: { said?: string | undefined }) => (said ? `: ${onOneLine(said)}` : "");
+
+function attachedLines({
+  from,
+  version,
+  reason,
+  attached_at,
+  attached_by,
+  made,
+  not_read,
+  said,
+}: AttachedEntry): string[] {
+  const attachedOn = `attached on ${dayOf(attached_at)} by ${attached_by} because ${quoted(reason)}${saidText({ said })}`;
   if (!made)
     return [
       `  Attached  ${from}, Version ${version}, not read: ${not_read}`,
@@ -162,7 +175,7 @@ export function assetLineText({
   const attachedAfter = (version: number | null) =>
     attached.filter(({ after }) => after === version).flatMap(attachedLines);
   const newest = versions.at(-1)?.version === current ? "the newest" : "the newest whose steps ended well";
-  const whyCurrent = kept_version ? `kept by ${keptBy(kept_version)}` : newest;
+  const whyCurrent = kept_version ? `kept by ${keptBy(kept_version)}${saidText(kept_version)}` : newest;
   return [
     joined(
       asset,

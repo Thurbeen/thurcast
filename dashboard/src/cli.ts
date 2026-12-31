@@ -39,6 +39,7 @@ import { DECISIONS_OF_AN_ASSET, isOneOfTheTwoDecisions, stepToDecide } from "../
 import { PREVIEW_STAGE } from "../../core/src/designs.ts";
 import { SESSION_NAME, SESSION_NAME_RULE } from "../../core/src/said.ts";
 import { asShown, CHAT_DECISIONS, decidedByThePersonIn } from "./chat-decisions.ts";
+import { DECISION_LIST } from "./decision-list.ts";
 import { DISMISS_COMMAND } from "./dismiss-command.ts";
 import { LINK_COMMANDS } from "./link-commands.ts";
 import { PERSON_COMMANDS } from "./person-commands.ts";
@@ -957,6 +958,7 @@ Object.assign(
   PERSON_COMMANDS,
   LINK_COMMANDS,
   DISMISS_COMMAND,
+  DECISION_LIST,
   CHAT_DECISIONS,
   MISSING_FILES,
 );

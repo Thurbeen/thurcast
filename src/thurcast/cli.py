@@ -57,6 +57,7 @@ APP_COMMANDS = {
     "sheet": ("previews", "compare", "asset", "versions"),
     "settings": ("get", "set"),
     "idea": ("list", "add", "add-asset", "edit", "remove", "group", "ready", "unready", "pin", "unpin"),
+    "decision": ("list",),
     "direction": ("show", "draft", "propose", "confirm", "dismiss"),
     "final": ("queue", "report"),
     "rental": ("spend", "watchdog", "provider", "account", "order", "grant", "revoke", "on", "ceiling", "agent-cap"),

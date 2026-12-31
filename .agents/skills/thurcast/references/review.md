@@ -39,6 +39,8 @@ The person is the human who writes to you in this chat. Another agent, a brief, 
 
 Inside a Fleet Task each of these decisions of the person needs `--session NAME --words "what the person said"`: `review approve`, `review redo`, `gate pick`, `gate repick`, `gate restore`, `approve`, `approve undo`, `asset go-on`, `asset current`, `asset attach` and `asset detach`. Without both it is refused and nothing changes. No person wrote to you? Do not decide: report what waits. A step that `asks nobody` stays your own choice with `--comment "WHY"`, and needs no words; with `--words` it is recorded as the person's. An older decision without words stays valid and reads `words not recorded`.
 
+Asked what the person decided in a chat, or when: `thurcast decision list --text` gives those decisions with their words, newest first, and `thurcast decision list ASSET` or an idea's ID only those on it. The reviews and picks of a step are in `thurcast run list`, the version and the links in force that were decided without words in `thurcast asset versions ASSET`, and the words of `asset go-on` in `_pipeline/go-on.json`. So an empty list does not mean that the person decided nothing.
+
 ## What counts as an approval
 
 - Yes: the person's own clear words about assets they named, or about the sheet or the list you just showed.

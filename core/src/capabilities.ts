@@ -206,6 +206,12 @@ export const CAPABILITIES: Capability[] = [
         "the person's decision: the call approves only the list that --dry-run printed, and keeps the person's words; the page's bulk route refuses an agent",
     },
   ),
+  entry("review.stated", "review", "See the decisions a person stated in a chat, with their words", {
+    pages: ["/assets"],
+    file: "_pipeline/stated-decisions.jsonl",
+    commands: ["decision list [ASSET|IDEA]"],
+    limit: "for reading only; the page shows the words beside a version made current or attached",
+  }),
   entry("review.go-on", "review", "Make the 3D model from a picture that still waits for the person", {
     file: "_pipeline/go-on.json",
     commands: ["asset go-on ASSET --words TEXT --session NAME", "asset go-on --kind KIND --words TEXT --session NAME"],

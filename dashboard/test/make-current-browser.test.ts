@@ -6,7 +6,7 @@ import { after, before, beforeEach, describe, test } from "node:test";
 import { keepVersion } from "../../core/src/current-version.ts";
 import { DOCUMENT, documentOf, SECRET, withAPerson } from "./asset-current-support.ts";
 import { Browser, RED_WITHOUT_A_CONTROL, findChromium, VIEWPORTS, type Viewport } from "./browser.ts";
-import { type Side, snapshot } from "./command-support.ts";
+import { answer, type Side, snapshot } from "./command-support.ts";
 import { startDashboard } from "./dashboard-server.ts";
 import { storeOfVersions } from "./version-store.ts";
 
@@ -233,8 +233,15 @@ describe("Assets: make an older version current from the page", {
     await open(LAPTOP, "type=2d&asset=lantern&version=3", `${isShown(3)} && ${TOLD}`);
     assert.match(
       await browser.evaluate<string>(`${TOLD}.textContent`),
-      /kept by you on [^.]+, through Fleet Task lamps, through winter, session lamp-chat\./,
+      /kept by you on [^.]+, through Fleet Task lamps, through winter, session lamp-chat: words not recorded\./,
     );
+  });
+
+  test("the words of the person stand beside the version they made current", async () => {
+    const words = "three, <b>the round one</b>";
+    answer(at, "asset", "current", "lantern", "3", "--session", "lamp-chat", "--words", words);
+    await open(LAPTOP, "type=2d&asset=lantern&version=3", `${isShown(3)} && ${TOLD}`);
+    assert.ok((await browser.evaluate<string>(SAID)).includes(`in the session lamp-chat: “${words}”.`));
   });
 
   test("Undo is offered only for the choice this page made", async () => {

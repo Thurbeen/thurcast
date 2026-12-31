@@ -166,12 +166,10 @@ export const CHAT_DECISIONS: Record<string, Command> = {
       const store = storeOf(call.scope());
       const said = decidedIn(call, "approve undo");
       const undone = undoApprovals(store, call.args[0] ?? "", said.by);
-      const written = recordWords(
-        store,
-        said,
-        "approve undo",
-        undone.withdrawn.map(({ asset }) => asset),
-      );
+      const written = recordWords(store, said, {
+        decision: "approve undo",
+        named: undone.withdrawn.map(({ asset }) => asset),
+      });
       return { ...undone, ...written, ...stillWaiting(call) };
     },
     line: ({
