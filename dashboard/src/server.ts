@@ -32,7 +32,7 @@ import { detect, saveProgress } from "./onboarding.ts";
 import { neverWaitForTheReviewsLock } from "../../core/src/runner/reviews-lock.ts";
 import { decideOnce } from "./decision-once.ts";
 import { watchDevice } from "./device.ts";
-import { paletteState, recordProposal } from "./palette.ts";
+import { paletteState } from "./palette.ts";
 import { closeFindingOnThePage } from "./close-finding.ts";
 import { detachOnThePage } from "./asset-attach.ts";
 import { currentOnThePage } from "./asset-current.ts";
@@ -721,8 +721,6 @@ export function handler(dashboard: Dashboard, names: Set<string>, port: number) 
         return await postJson(req, res, async () => ROUTES["POST /api/runs/stop-waiting"](scope));
       if (req.method === "POST" && path === "/api/batches/resume")
         return await postJson(req, res, async (body) => ROUTES["POST /api/batches/resume"](scope, body));
-      if (req.method === "POST" && path === "/api/palette/proposals")
-        return await postJson(req, res, (body) => recordProposal(config, body));
       if (req.method !== "GET") return send(res, 405, "text/plain", "method not allowed");
       if (PAGES.includes(path))
         return send(res, 200, "text/html; charset=utf-8", readFileSync(join(DIST, "index.html")));

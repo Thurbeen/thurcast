@@ -35,7 +35,7 @@ const PAGES = [
   {
     path: "/settings/style",
     label: "Style",
-    api: /POST \/p\/orchard\/api\/palette\/proposals/,
+    api: /GET {2}\/p\/orchard\/api\/palette/,
     cli: /thurcast profiles/,
   },
 ];
@@ -74,7 +74,6 @@ describe("the Projects, Access and limits, and Style settings pages, in a browse
               { name: "leaf green", hex: "#7cff3a" },
             ],
             assign: "crc32",
-            proposals: "_pipeline/palette-proposals.json",
           },
         },
         { id: "meadow", name: "Meadow", store: makeWorld().store },
@@ -129,7 +128,7 @@ describe("the Projects, Access and limits, and Style settings pages, in a browse
     assert.equal(shown.create, "/welcome");
   });
 
-  test("Style holds the palette and its proposals, and the Overview no longer does", async () => {
+  test("Style holds the palette, and the Overview no longer does", async () => {
     await browser.open(`${base}/p/orchard/settings/style`, `document.querySelector('.swatch')`);
     assert.ok(await browser.evaluate<boolean>(`Boolean(document.querySelector('.pf-page .accents'))`));
     await browser.open(`${base}/p/orchard/activity#gpu`, `document.querySelector('.cards')`);

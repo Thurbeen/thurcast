@@ -24,7 +24,6 @@ export type Manifest = Static<typeof StoreV2.Manifest>;
 export type Approvals = Static<typeof StoreV1.Approvals>;
 export type Approval = Approvals["entries"][number];
 export type Coverage = Static<typeof StoreV1.Coverage>;
-export type PaletteProposals = Static<typeof StoreV1.PaletteProposals>;
 export type BatchManifest = Static<typeof StoreV1.BatchManifest>;
 export type Reviews = Static<typeof StoreV2.Reviews>;
 export type Findings = Static<typeof StoreV2.Findings>;
@@ -45,7 +44,6 @@ export const SCHEMAS = {
   reviews: StoreV2.Reviews,
   findings: StoreV2.Findings,
   coverage: StoreV1.Coverage,
-  "palette-proposals": StoreV1.PaletteProposals,
   "batch-manifest": StoreV1.BatchManifest,
   job: StoreV2.Job,
   "job-result": StoreV2.JobResult,
@@ -86,7 +84,6 @@ export const parseApprovals = parser(StoreV1.Approvals);
 export const parseReviews = parser(StoreV2.Reviews);
 export const parseFindings = parser(StoreV2.Findings);
 export const parseCoverage = parser(StoreV1.Coverage);
-export const parsePaletteProposals = parser(StoreV1.PaletteProposals);
 export const parseBatchManifest = parser(StoreV1.BatchManifest);
 export const parseJob = parser(StoreV2.Job);
 export const parseJobResult = parser(StoreV2.JobResult);

@@ -45,7 +45,6 @@ test("every document of the contract has a schema with an id and a title", () =>
     "klein-params",
     "manifest",
     "manifest-v1",
-    "palette-proposals",
     "pipeline-carried-over",
     "pipeline-versions",
     "project",

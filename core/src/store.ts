@@ -8,13 +8,11 @@ import {
   type Coverage,
   type Manifest,
   type ManifestV1,
-  type PaletteProposals,
   parseApprovals,
   parseBatchManifest,
   parseCoverage,
   parseManifestV1,
   parseManifestV2,
-  parsePaletteProposals,
 } from "./documents.ts";
 
 export type StoredManifest = { contract: "v1"; manifest: ManifestV1 } | { contract: "v2"; manifest: Manifest };
@@ -178,11 +176,6 @@ export function latestDecisions(approvals: Approvals): Map<string, Approval> {
 export function readCoverage(store: string): Coverage {
   const path = join(store, PIPELINE, "coverage.json");
   return parseCoverage(readJson(path), path);
-}
-
-export function readPaletteProposals(store: string): PaletteProposals | undefined {
-  const path = join(store, PIPELINE, "palette-proposals.json");
-  return existsSync(path) ? parsePaletteProposals(readJson(path), path) : undefined;
 }
 
 function filesOf(dir: string, extension: string): string[] {
