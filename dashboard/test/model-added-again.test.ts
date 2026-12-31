@@ -3,12 +3,23 @@ import { readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { beforeEach, describe, test } from "node:test";
 import { keepVersion } from "../../core/src/current-version.ts";
+import { lock, runnerLockName } from "../../core/src/runner/lock.ts";
 import type { Batch } from "../../core/src/runner/schema.ts";
 import { cube, scratchFolder, writeGlb, writePng } from "../../core/test/mesh/shapes.ts";
 import { batch, readManifestJson, stage } from "../../core/test/runner/support.ts";
 import { type RunningDashboard, startDashboard } from "./dashboard-server.ts";
 import { Browser, findChromium, VIEWPORTS, type Viewport } from "./browser.ts";
-import { answer, emptyProject, fileOf, lines, refusal, shownIn, shownNow, type Side } from "./command-support.ts";
+import {
+  answer,
+  emptyProject,
+  fileOf,
+  lines,
+  refusal,
+  shownIn,
+  shownNow,
+  type Side,
+  thurcast,
+} from "./command-support.ts";
 
 type Added = { round: string; still_asks?: string; approving_settles_it?: boolean; state: string; reason?: string };
 type Status = { waiting: { asset: string; round: string; stage: string }[] };
@@ -297,6 +308,26 @@ test("a queued step that needs the model is named, and the model is not called f
   queueRigOn(held);
   answer(at, "batch", "stop", "later", "--reason", "not now");
   assert.ok(approve(held).includes("Queued from it: rig (its batch is stopped)."));
+});
+
+test("a step of the person's own that starts from the model is named while it is queued and when it failed", async () => {
+  const ownStep = ["step", "run", ASSET, "Rig", "--tool", "rig@1.0.0", "--from", "game", "--", process.execPath, "-e"];
+  at = emptyProject();
+  const added = answer<Added>(at, ...(await newModel()), "--kind", "item");
+  const runner = await lock(runnerLockName(at.world.store), "a test");
+  try {
+    assert.equal(answer<Added>(at, ...ownStep, "", "{out}").state, "queued");
+  } finally {
+    await runner.release();
+  }
+  const said = approve(added);
+  assert.ok(said.includes("This model was made outside Thurcast. Queued from it: rig."), said);
+
+  at = emptyProject();
+  const failing = answer<Added>(at, ...(await newModel()), "--kind", "item");
+  thurcast(at, ...ownStep, "process.exit(3)", "{out}");
+  const after = approve(failing);
+  assert.ok(after.includes("Queued from it: rig (its batch is failed)."), after);
 });
 
 test("a model already made from it is named, and the same file added again is not taken for one", async () => {

@@ -22,17 +22,28 @@ const isAddedModel = (manifest: Manifest, step: StepOfRound) =>
 
 const isAModelFile = (path: string) => mediaOf(path) === "model";
 
-function queuedFrom({ batch, state, plans }: Planned, { round, stage }: StepOfRound): string[] {
+const DOES_NOT_RUN = new Set<Planned["state"]>(["stopped", "failed", "refused"]);
+
+function queuedFrom({ batch, state, plans }: Planned, asset: string, { round, stage }: StepOfRound, files: string[]) {
+  if (state === "done") return [];
   const planOf = new Map(plans.map((plan) => [plan.stage, plan]));
   const made = planOf.get(stage);
-  if (state === "done" || made?.kind !== "done" || made.round !== round) return [];
+  const holdsTheModel = made ? made.kind === "done" && made.round === round : batch.round === round;
+  const pinned = batch.assets.find(({ id }) => id === asset)?.inputs ?? {};
+  const startsFromIt = (name: string) => Object.values(pinned[name] ?? {}).some(({ sha256 }) => files.includes(sha256));
   const last = batch.stages.findIndex((each) => each.stage === batch.stop_after);
-  const steps = last < 0 ? batch.stages : batch.stages.slice(0, last + 1);
-  const comesFromIt = new Set([stage]);
-  for (const each of steps) if (each.needs.some((need) => comesFromIt.has(need))) comesFromIt.add(each.stage);
-  comesFromIt.delete(stage);
-  const why = state === "stopped" || state === "failed" ? ` (its batch is ${state})` : "";
-  return [...comesFromIt].filter((each) => planOf.get(each)?.kind !== "done").map((each) => `${each}${why}`);
+  const steps = (last < 0 ? batch.stages : batch.stages.slice(0, last + 1)).filter(
+    ({ worker }) => worker !== ADDED_MODEL_TOOL,
+  );
+  const comesFromIt = new Set(holdsTheModel ? [stage] : []);
+  for (const each of steps)
+    if (startsFromIt(each.stage) || each.needs.some((need) => comesFromIt.has(need))) comesFromIt.add(each.stage);
+  const why = DOES_NOT_RUN.has(state) ? ` (its batch is ${state})` : "";
+  return steps
+    .map((each) => each.stage)
+    .filter((name) => name !== stage || !holdsTheModel)
+    .filter((name) => comesFromIt.has(name) && planOf.get(name)?.kind !== "done")
+    .map((name) => `${name}${why}`);
 }
 
 function modelsMadeFrom({ rounds }: Manifest, files: string[]): StepOfRound[] {
@@ -91,8 +102,9 @@ export function saidOfAnAddedModel(
     reviews.after.filter((entry) => entry.asset === asset && isSameStep(step)(entry)).length >
     reviews.before.filter((entry) => entry.asset === asset && isSameStep(step)(entry)).length;
   const settled = before.pictures.filter((step) => !now.pictures.some(isSameStep(step)) && !wasDecidedItself(step));
-  const queued = [...new Set(now.planned.flatMap((entry) => queuedFrom(entry, model)))];
-  const made = modelsMadeFrom(manifest, Object.values(record.outputs));
+  const files = Object.values(record.outputs);
+  const queued = [...new Set(now.planned.flatMap((entry) => queuedFrom(entry, asset, model, files)))];
+  const made = modelsMadeFrom(manifest, files);
   const picture = settled.length
     ? [`Its approval settles ${settled.length === 1 ? "the picture" : "the pictures"} (${named(settled)}).`]
     : ["It settles no picture."];
