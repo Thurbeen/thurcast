@@ -22,7 +22,7 @@ import {
   behindTheGateOf,
 } from "./runner/plan.ts";
 import { isAnAgentsChoice, saidAs } from "./decided-by.ts";
-import { whenApproved } from "./final-model.ts";
+import { saidIfApproved } from "./final-model.ts";
 import type { NotedReview } from "./runner/review-log.ts";
 import { modelsOnlyChecked, undecidedIn } from "./asked-steps.ts";
 import {
@@ -602,17 +602,17 @@ function markWhatReviewAsks(
   numbers: FixedNumbers,
   undecided: UndecidedSteps,
   kept: number | undefined,
+  sayIfApproved: (step: StepOfRound) => string | undefined,
 ) {
   const versions = versionsOf(manifest, numbers);
-  const review = whatReviewAsks(id, versions, undecided, kept);
-  const { asks, asksNothing } = review;
+  const { asks, asksNothing } = whatReviewAsks(id, versions, undecided, kept);
   for (const waiting of undecided.waiting) {
     const isIt = isSameStep(waiting);
     const isForQa = waiting.gate === "qa";
     const notAsked = asksNothing.find((item) => isIt(item) && (item.gate === "qa") === isForQa);
     const inReview = isForQa ? undefined : asks.find((item) => item.group === "3d" && item.gate !== "qa" && isIt(item));
     const others = isForQa ? [] : decidedToo(inReview ?? notAsked ?? {}).map(withItsFiles(store, manifest));
-    const onApproval = isForQa ? undefined : whenApproved(manifest, review, waiting);
+    const onApproval = isForQa ? undefined : sayIfApproved(waiting);
     const checksBefore = inReview ? checksOfTheStepsBetween(versions, waiting) : [];
     const gates = runs
       .flatMap(({ steps }) => steps)
@@ -783,6 +783,7 @@ function readSteps(
         numbers,
         undecidedIn(store, manifest, planned, decisions),
         keptVersion(store, asset.id)?.version,
+        ({ round, stage }) => saidIfApproved(store, { asset: asset.id, round, stage }, reviews, entries),
       );
       sayWhatOnlyItsChecksDecided(asset, modelsOnlyChecked(manifest, numbers, planned));
     }

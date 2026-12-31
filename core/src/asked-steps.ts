@@ -2,7 +2,6 @@ import { keptVersion } from "./current-version.ts";
 import type { Manifest, StageRecord } from "./documents.ts";
 import { choiceNotQueued, type KeptChoice } from "./choice-not-queued.ts";
 import { firstMissing } from "./files-as-made.ts";
-import { isAddedModel, whenApproved } from "./final-model.ts";
 import { NAME } from "./compat.ts";
 import { GATE_2_STAGE, seedsOf, WINNER_STAGE } from "./seeds.ts";
 import { jobsOf, WILL_RUN } from "./queued-work.ts";
@@ -10,7 +9,6 @@ import {
   isNotContinued,
   isSameStep,
   type Continuation,
-  type ReviewAsks,
   type ReviewItem,
   whatReviewAsks,
   type StepOfRound,
@@ -22,7 +20,6 @@ import {
   applyReviews,
   entryProblems,
   GATE_NEEDS,
-  loadManifest,
   loadManifests,
   RANK,
   readReviews,
@@ -56,23 +53,25 @@ const hasFailed = (plan: StagePlan) =>
   (plan.kind === "waiting" && plan.blockedByFailure === true) ||
   (plan.kind === "runnable" && (plan.previous?.state === "failed" || plan.previous?.state === "stopped"));
 
-function stagesThatFollow({ batch, state, plans }: Planned, { round, stage }: StepOfRound): boolean {
-  if (!WILL_RUN.has(state)) return false;
+export function stepsThatFollow({ batch, state, plans }: Planned, { round, stage }: StepOfRound): Batch["stages"] {
+  if (!WILL_RUN.has(state)) return [];
   const planOf = new Map(plans.map((plan) => [plan.stage, plan]));
   const made = planOf.get(stage);
-  if (made?.kind !== "done" || made.round !== round) return false;
+  if (made?.kind !== "done" || made.round !== round) return [];
   const last = batch.stages.findIndex((each) => each.stage === batch.stop_after);
   const comesFromIt = new Set([stage]);
   const steps = last < 0 ? batch.stages : batch.stages.slice(0, last + 1);
-  return steps.some(({ stage: next, needs, gate }) => {
-    const asksForAModel = gate === "owner" && willMakeAModel(next);
+  return steps.filter(({ stage: next, needs }) => {
     const plan = planOf.get(next);
     const canStart = needs.every((need) => planOf.get(need)?.kind === "done" || comesFromIt.has(need));
     if (!plan || hasFailed(plan) || !canStart || !needs.some((need) => comesFromIt.has(need))) return false;
     comesFromIt.add(next);
-    return plan.kind !== "done" && asksForAModel;
+    return plan.kind !== "done";
   });
 }
+
+const stagesThatFollow = (planned: Planned, step: StepOfRound): boolean =>
+  stepsThatFollow(planned, step).some(({ stage, gate }) => gate === "owner" && willMakeAModel(stage));
 
 const isOpenAt = (gate: Gate, { state }: StageRecord) =>
   RANK[state] >= RANK.checked && RANK[state] < RANK[GATE_NEEDS[gate]];
@@ -230,7 +229,7 @@ export function undecidedIn(
   };
 }
 
-const plannedFrom = (
+export const plannedFrom = (
   store: string,
   manifest: Manifest,
   decisions: Reviewed["decisions"],
@@ -248,7 +247,7 @@ export const undecidedSteps = (
   entries: QueueEntry[],
 ): UndecidedSteps => undecidedIn(store, manifest, plannedFrom(store, manifest, decisions, entries), decisions);
 
-const entriesOf = (store: string, asset: string) =>
+export const entriesOf = (store: string, asset: string) =>
   readQueue(store).filter(({ batch }) => batch.assets.some(({ id }) => id === asset));
 
 export const resultsApprovedOf = (
@@ -318,7 +317,6 @@ export type AskedOfAPerson = StepOfRound &
     record: StageRecord;
     missing?: string;
     void?: string;
-    when_approved?: string;
   };
 
 export const askedOfAPerson = (store: string, assets?: string[]): AskedOfAPerson[] =>
@@ -334,20 +332,18 @@ function readAskedOfAPerson(store: string, only: Set<string> | undefined): Asked
     const { id: asset, kind } = manifest;
     const ofTheAsset = entries.filter(({ batch }) => batch.assets.some(({ id }) => id === asset));
     const undecided = undecidedSteps(store, manifest, decisions, ofTheAsset);
-    const review = whatReviewAsks(
+    const { asks, asksNothing } = whatReviewAsks(
       asset,
       versionsOf(manifest, fixedNumbers(store)),
       undecided,
       keptVersion(store, asset)?.version,
     );
-    const { asks, asksNothing } = review;
     const missingFiles = asksNothing.filter(({ why }) => why === "file missing");
     return [...asks, ...missingFiles].flatMap(({ round, stage, group, version, picture, settles }) => {
       const isIt = isSameStep({ round, stage });
       const record = own(own(manifest.rounds, round)?.stages ?? {}, stage);
       const forAPerson = undecided.waiting.find((each) => each.gate === "owner" && isIt(each));
       if (!record || !forAPerson) return [];
-      const said = whenApproved(manifest, review, { round, stage });
       const missing = firstMissing(store, { asset, stage, outputs: record.outputs });
       const item = { asset, kind, round, stage, group, version, record };
       return [
@@ -356,7 +352,6 @@ function readAskedOfAPerson(store: string, only: Set<string> | undefined): Asked
           ...(picture ? { picture } : {}),
           ...(settles ? { settles } : {}),
           ...(missing ? { missing } : {}),
-          ...(said ? { when_approved: said } : {}),
           ...(forAPerson.void ? { void: forAPerson.void } : {}),
         },
       ];
@@ -368,24 +363,14 @@ export type WhenAsked = { state: "waiting for you" } | { state: "not asked"; rea
 
 const OWN_CHOICE = "it is neither the picture nor the 3D result";
 
-function reviewOf(store: string, asset: string): { manifest: Manifest; review: ReviewAsks } | undefined {
+export function whenAsked(store: string, asset: string, step: StepOfRound): WhenAsked {
   const reviewed = reviewedAsset(store, asset);
-  if (!reviewed) return undefined;
+  if (!reviewed) return { state: "waiting for you" };
   const { manifest, decisions } = reviewed;
   const undecided = undecidedSteps(store, manifest, decisions, entriesOf(store, asset));
   const versions = versionsOf(manifest, fixedNumbers(store));
-  return { manifest, review: whatReviewAsks(asset, versions, undecided, keptVersion(store, asset)?.version) };
-}
-
-export function saidWhenApproved(store: string, asset: string, step: StepOfRound): string | undefined {
-  const manifest = loadManifest(store, asset);
-  if (!manifest || !isAddedModel(manifest, step)) return undefined;
-  const found = reviewOf(store, asset);
-  return found && whenApproved(found.manifest, found.review, step);
-}
-
-export function whenAsked(store: string, asset: string, step: StepOfRound): WhenAsked {
-  const notAsked = reviewOf(store, asset)?.review.asksNothing.find(isSameStep(step));
+  const { asksNothing } = whatReviewAsks(asset, versions, undecided, keptVersion(store, asset)?.version);
+  const notAsked = asksNothing.find(isSameStep(step));
   if (!notAsked) return { state: "waiting for you" };
   if (!isNotContinued(notAsked)) return { state: "not asked", reason: notAsked.why };
   const { because, next = `${NAME} status` } = notAsked;

@@ -22,6 +22,7 @@ import { Refusal } from "./runner/queue.ts";
 import { copyItsImages, judgedReview, keepReviews, type NotQueued } from "./runner/reviews.ts";
 import { fileIn, imagesToKeep } from "./bulk.ts";
 import { hashesOnDisk, whyNotToJudge } from "./files-as-made.ts";
+import { sayingWhatWasApproved } from "./final-model.ts";
 import { needsAPick } from "./needs-a-pick.ts";
 import { recordUnlessMoved, withReviewsLocked } from "./runner/reviews-lock.ts";
 import { type CopiesTakenBack, takeBackCopies } from "./undo-copies.ts";
@@ -34,7 +35,7 @@ import { versionsOf } from "./versions.ts";
 
 export type Selection = { assets: string[]; what?: "picture" | "model" };
 type PictureShown = PictureDecidedToo & { files: Outputs };
-export type ToApprove = Pick<AskedOfAPerson, "asset" | "round" | "stage" | "version" | "when_approved"> & {
+export type ToApprove = Pick<AskedOfAPerson, "asset" | "round" | "stage" | "version"> & {
   what: "picture" | "model";
   outputs: Record<string, string>;
   seen: string;
@@ -93,7 +94,7 @@ const askedNow = (
 ): Asked[] =>
   askedOfAPerson(store, assets.length === 0 ? undefined : assets)
     .map(
-      ({ asset, round, stage, version, group, record, picture, settles, when_approved }): Asked => ({
+      ({ asset, round, stage, version, group, record, picture, settles }): Asked => ({
         asset,
         round,
         stage,
@@ -103,7 +104,6 @@ const askedNow = (
         seen: seenValue(record.outputs, lastDecision({ asset, round, stage })),
         ...(picture ? { picture } : {}),
         ...(settles ? { settles } : {}),
-        ...(when_approved ? { when_approved } : {}),
       }),
     )
     .filter(
@@ -186,7 +186,7 @@ const isStillAsShown = (before: Asked) => (now: Asked) =>
 export type Said = { words: string; by: string };
 export type Approved = {
   call: string;
-  approved: ToApprove[];
+  approved: (ToApprove & { when_approved?: string })[];
   left_out: LeftOut[];
   not_copied: LeftOut[];
   not_recorded: LeftOut[];
@@ -257,6 +257,7 @@ function recordTheList(
       left_out.push({ asset, reason: error.message });
     }
   }
+  const reviewsBefore = readReviews(store);
   const { lost, ...notQueued } = keepReviews(store, entries);
   const isLost = ({ asset, round, stage }: ToApprove) =>
     lost.some((entry) => entry.asset === asset && entry.round === round && entry.stage === stage);
@@ -264,7 +265,11 @@ function recordTheList(
     if (!list.approves.some(isOfTheSame(item))) left_out.push({ asset: item.asset, reason: "made after the list" });
   left_out.push(...unreadable.filter(({ asset }) => !left_out.some((left) => left.asset === asset)));
   return {
-    approved: approved.filter((item) => !isLost(item)),
+    approved: sayingWhatWasApproved(
+      store,
+      reviewsBefore,
+      approved.filter((item) => !isLost(item)),
+    ),
     left_out,
     not_recorded: overwritten(lost),
     ...notQueued,

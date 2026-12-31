@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
-import { rmSync, writeFileSync } from "node:fs";
+import { readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { beforeEach, describe, test } from "node:test";
 import { keepVersion } from "../../core/src/current-version.ts";
+import type { Batch } from "../../core/src/runner/schema.ts";
 import { cube, scratchFolder, writeGlb, writePng } from "../../core/test/mesh/shapes.ts";
 import { batch, readManifestJson, stage } from "../../core/test/runner/support.ts";
 import { type RunningDashboard, startDashboard } from "./dashboard-server.ts";
@@ -185,7 +186,7 @@ test("a picture whose file is gone is not said to ask", async () => {
   assert.equal(added.still_asks, undefined);
 });
 
-const FINAL = "The model is final: it was made outside Thurcast, and no step follows.";
+const FINAL = "This model is final: it was made outside Thurcast, and no step follows.";
 const SETTLES = `${FINAL} Its approval settles the picture (concept of r1).`;
 const APPROVED_MODEL = { when_approved: SETTLES };
 
@@ -205,17 +206,17 @@ test("the approval of an added model says that it is final, that it settled the 
   assert.deepEqual(asked(), []);
 });
 
-test("it says so too when no picture waited, and when another picture keeps its own decision", async () => {
+test("it says so too when no picture waited, and names a newer picture that still waits", async () => {
   at = emptyProject();
   draw("r1", "concept", ["concept.png"]);
   answer(at, "review", "approve", ASSET, "r1", "concept", ...shownNow(at, ASSET, "concept"));
-  assert.ok(approve(await aModelOfThePicture()).includes(`${FINAL} No picture waited for a decision.`));
+  assert.ok(approve(await aModelOfThePicture()).includes(`${FINAL} It settles no picture.\n`));
 
   at = emptyProject();
   draw("r1", "concept", ["concept.png"]);
   draw("r2", "concept", ["concept.png"]);
   const said = approve(await aModelOfThePicture());
-  assert.ok(said.includes(`${FINAL} It does not settle concept of r2, which keeps a decision of its own.`), said);
+  assert.ok(said.includes(`${SETTLES} concept of r2 still waits for you.`), said);
   assert.deepEqual(asked(), ["r2/concept"]);
 });
 
@@ -259,6 +260,61 @@ test("a list of approvals says it beside the added model, and a redo or a model 
   );
   answer(at, "batch", "run", "made");
   assert.doesNotMatch(approve({ round: "r1", state: "" }), /final/);
+});
+
+test("after a redo the approval still says that it settled the picture", async () => {
+  at = emptyProject();
+  draw("r1", "concept", ["concept.png"]);
+  const added = await aModelOfThePicture();
+  answer(at, ...["review", "redo", ASSET, added.round, "game", "--comment", "rounder"], ...shownNow(at, ASSET, "game"));
+  assert.deepEqual(asked(), ["r1/concept"]);
+  assert.ok(approve(added).includes(SETTLES));
+  assert.deepEqual(asked(), []);
+});
+
+test("a queued step that needs the model is named, and the model is not called final", async () => {
+  at = emptyProject();
+  draw("r1", "concept", ["concept.png"]);
+  const added = await aModelOfThePicture();
+  const queue = join(at.world.store, "_pipeline", "queue");
+  const queued = readdirSync(queue).map((file) => JSON.parse(readFileSync(join(queue, file), "utf8")).batch as Batch);
+  const made = queued.find(({ round }) => round === added.round) as Batch;
+  const rig = stage("rig", { needs: ["game"] });
+  const later = batch(at.world, "later", made.assets, [...made.stages, rig], { round: added.round });
+  answer(at, "batch", "add", fileOf("later.json", { ...later, workers: { ...later.workers, ...made.workers } }));
+  const said = approve(added);
+  assert.ok(said.includes("This model was made outside Thurcast, and more follows from it: rig."), said);
+  assert.doesNotMatch(said, /final/);
+});
+
+test("it names whatever still waits: a picture held back by a kept version, and a newer model", async () => {
+  at = emptyProject();
+  draw("r1", "concept", ["concept.png"]);
+  draw("r2", "concept", ["concept.png"]);
+  const first = await aModelOfThePicture();
+  answer(at, "asset", "current", ASSET, "1", "--session", "lamp-chat");
+  const said = approve(first);
+  for (const step of asked()) assert.ok(said.includes(step.split("/").reverse().join(" of ")), `${step}: ${said}`);
+
+  at = emptyProject();
+  const older = answer<Added>(at, ...(await newModel()), "--kind", "item");
+  const seen = shownNow(at, ASSET, "game");
+  const newer = answer<Added>(at, ...(await newModel()));
+  const beside = lines(at, "review", "approve", ASSET, older.round, "game", ...seen);
+  assert.ok(beside.includes(`game of ${newer.round} still waits for you.`), beside);
+});
+
+test("a list says what is true after it was recorded, not when it was printed", async () => {
+  at = emptyProject();
+  draw("r1", "concept", ["concept.png"]);
+  await aModelOfThePicture();
+  const listed = lines(at, "approve", ASSET, "--dry-run", "--json");
+  assert.doesNotMatch(listed, /when_approved|final/);
+  draw("r2", "concept", ["concept.png"]);
+  const id = (JSON.parse(listed) as { listed: string }).listed;
+  const said = lines(at, "approve", ASSET, "--listed", id, "--words", "yes, that one", "--session", "lamp-chat");
+  assert.deepEqual(asked(), ["r2/concept"]);
+  assert.ok(said.includes(`${SETTLES} concept of r2 still waits for you.`), said);
 });
 
 test("Review says it in the message with Undo", {
