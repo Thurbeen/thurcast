@@ -48,7 +48,8 @@ export function closingOf(finding: ClosableFinding): string {
 }
 
 function cancel() {
-  const index = asked?.finding.index;
+  const before = asked?.finding;
+  const index = before && page.findings().find((finding) => isSame(finding, before))?.index;
   asked = undefined;
   page.render();
   focusOn(`[data-close-finding="ask"][data-index="${index}"]`);

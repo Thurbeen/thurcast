@@ -32,7 +32,7 @@ export function withClosings<Finding extends AsWritten & ClosedByAPerson & { sta
 ): (Omit<Finding, keyof ClosedByAPerson> & ClosedByAPerson)[] {
   const closings = closedFindings(store);
   return findings.map(({ closed_by: _claimed, closed_at: _claimedAt, ...finding }) => {
-    const closing = isSettled(finding) ? undefined : closings.find((each) => isSameFinding(each, finding));
+    const closing = finding.status === "accepted" ? undefined : closings.find((each) => isSameFinding(each, finding));
     if (!closing) return finding;
     const { closed_by, closed_at } = closing;
     return { ...finding, status: "closed", closed_by, closed_at };

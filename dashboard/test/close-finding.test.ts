@@ -152,6 +152,12 @@ describe("closing a QA finding", () => {
     assert.equal((await shown(HANDLE.id)).open, true);
   });
 
+  test("the record still says who closed a finding after QA closes it in its own file", async () => {
+    assert.equal((await close(HANDLE)).status, 200);
+    raise({ ...HANDLE, status: "closed" });
+    assert.equal((await shown(HANDLE.id)).closed_by, "owner");
+  });
+
   test("a finding is closed whether QA leaves a field out, writes null, or writes a number as text", async () => {
     raise({ ...HANDLE, view: null, pass: null }, { ...RIM, round: 3, pass: "2" });
     assert.equal((await close({ ...HANDLE, view: null, pass: undefined })).status, 200);
@@ -223,6 +229,42 @@ describe("closing a QA finding", () => {
       await press("Close this finding…");
       await press("Close it");
       await browser.until(`!${CARD}`, "the finding gone from the open ones");
+    });
+
+    test("gives the focus back to the same finding when another one was added before it", async () => {
+      await openCards();
+      await press("Close this finding…");
+      raise({ ...HANDLE, id: "stool-leg", asset: "stool", what: "a leg is short" }, HANDLE, RIM);
+      await browser.until("document.querySelector('#finding-stool-leg')", "the new finding");
+      await press("Cancel");
+      assert.equal(
+        await browser.evaluate("document.activeElement?.closest('.finding-row')?.id"),
+        "finding-lamp-handle",
+      );
+    });
+
+    test("the page of the asset asks for the review right after", async () => {
+      const said = "document.querySelector('.asset-view')?.textContent ?? ''";
+      await browser.open(`${dashboard.base}/p/demo/assets?asset=lamp`, `(${said}).includes('Not through QA')`);
+      const go = (path: string) =>
+        browser.evaluate(
+          `(() => { const a = document.createElement('a'); a.href = '/p/demo/${path}'; a.dataset.nav = ''; document.body.append(a); a.click(); a.remove(); })()`,
+        );
+      await go("activity?tab=qa");
+      await browser.until(CARD, "the finding");
+      await browser.evaluate(`${CARD}.open = true`);
+      await press("Close this finding…");
+      await press("Close it");
+      await browser.until(`!${CARD}`, "the finding gone from the open ones");
+      await browser.evaluate(
+        `globalThis.wasStale = false; new MutationObserver(() => { globalThis.wasStale ||= (${said}).includes('Not through QA'); }).observe(document.body, { childList: true, subtree: true })`,
+      );
+      await go("assets?asset=lamp");
+      await browser.until(
+        `(${said}).includes('lamp') && !(${said}).includes('Not through QA')`,
+        "the asset through QA",
+      );
+      assert.equal(await browser.evaluate("globalThis.wasStale"), false);
     });
 
     test("keeps the keyboard's place in the list after a finding is closed", async () => {

@@ -397,7 +397,7 @@ The page sends each decision with an id made at the click, in the `Decision-Id` 
 
 ### Close a QA finding
 
-Activity › Findings lists what the QA agent wrote in `qa.findings`. An open finding that has an `id` has **Close this finding…**; the page asks once more, and a closed finding says that you closed it and on which day. It then no longer holds the images back from review, and no longer fails the QA gate.
+Activity › Findings lists what the QA agent wrote in `qa.findings`. An open finding that has an `id` has **Close this finding…**; the page asks once more, and a finding you closed says so, and on which day. One that QA closed itself does not. It then no longer holds the images back from review, and no longer fails the QA gate.
 
 - Only a person closes a finding, on the page. There is no command, and `POST /p/<project>/api/findings/close` refuses a Fleet Task and any call from outside the page. It needs a caller that [may act](#who-may-act).
 - The record is `_pipeline/closed-findings.json` in the store: the finding as it was shown, `closed_by` (`owner`) and `closed_at`. The QA agent's file is never written.

@@ -4901,7 +4901,10 @@ initAttached({
 initCloseFinding({
   toast,
   render,
-  refresh: () => load(true),
+  refresh: () => {
+    state.review = undefined;
+    return load(true);
+  },
   findings: () => state.findings ?? [],
 });
 initRental({ base: BASE, toast, refresh: render });
