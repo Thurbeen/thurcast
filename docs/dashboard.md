@@ -43,7 +43,7 @@ The files other tools write or read:
 | `progress.coverage` | Written by a live store's generator: `rows` of `id`, `kind`, `status`, `round` (a round plus single-view rounds, such as `r1+r1-top`) and the `present` views. In a single-view round, `views/<round>/concept_<view>.png` wins over `concept.png`. |
 | `progress.manifests`, `progress.done` | `<name>.json` with `round` and `assets` (`id`, `views`, `description`, optionally `accent`), and `<name>.done` once it ran. |
 | `progress.running`, `driver`, `driver_env`, `queue_file` | A regular expression on process command lines whose group 1 names the manifest running now; the process that runs the queue and its environment variable that lists it; the queue file read when the driver is not running. |
-| `qa.findings`, `qa.reviewed` | Written by the QA agent: findings (`asset`, `view`, `round`, `file`, `severity`, `status`, `what`, `fix`, `queued_as`; a finding with no `view` covers every view of its round), and a glob of files listing the images it looked at as `asset`, `view`, `round`. An asset whose views QA has not all listed never reaches the review queue. |
+| `qa.findings`, `qa.reviewed` | Written by the QA agent: findings (`id`, `asset`, `view`, `round`, `pass`, `file`, `severity`, `status`, `what`, `fix`, `queued_as`; a finding with no `view` covers every view of its round), and a glob of files listing the images it looked at as `asset`, `view`, `round`. An asset whose views QA has not all listed never reaches the review queue. |
 | `review.decisions` | Written by the dashboard, read by the generator: see [review decisions](#review-decisions). |
 | `review.notify`, `palette.notify` | Commands run on every comment or proposal, with `intro` and the message as the last argument. |
 | `palette.assign` | `crc32`: an asset with no drawn accent is planned to get `accents[crc32(id) % count]`. A manifest asset's `accent` records the accent it was drawn with, and wins. |
@@ -394,6 +394,14 @@ The decisions file is the record the generator reads. It is written to a tempora
 The latest entry for an asset and round decides. A comment is written first without `notified`, which is added once the notify commands ran. The page has no login: serve it on a private network only.
 
 The page sends each decision with an id made at the click, in the `Decision-Id` header. A repeat of that id gets the first answer and records nothing. Two clicks are two decisions, also with the same words.
+
+### Close a QA finding
+
+Activity › Findings lists what the QA agent wrote in `qa.findings`. An open finding that has an `id` has **Close this finding…**; the page asks once more, and a finding you closed says so, and on which day. One that QA closed itself does not. It then no longer holds the images back from review, and no longer fails the QA gate.
+
+- Only a person closes a finding, on the page. There is no command, and `POST /p/<project>/api/findings/close` refuses a Fleet Task and any call from outside the page. It needs a caller that [may act](#who-may-act).
+- The record is `_pipeline/closed-findings.json` in the store: the finding as it was shown, `closed_by` (`owner`) and `closed_at`. The QA agent's file is never written.
+- A closing holds for the finding as it was read: same `id`, `asset`, `view`, `round`, `pass` and `what`. When QA raises it again in a later pass, or words it otherwise, it is open again. A finding that changed since the page showed it is refused.
 
 ### A decision made elsewhere since the page was opened
 

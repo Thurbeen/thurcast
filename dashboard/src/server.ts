@@ -33,6 +33,7 @@ import { neverWaitForTheReviewsLock } from "../../core/src/runner/reviews-lock.t
 import { decideOnce } from "./decision-once.ts";
 import { watchDevice } from "./device.ts";
 import { paletteState, recordProposal } from "./palette.ts";
+import { closeFindingOnThePage } from "./close-finding.ts";
 import { detachOnThePage } from "./asset-attach.ts";
 import { currentOnThePage } from "./asset-current.ts";
 import { dismissOnThePage, regenerateOnThePage } from "./regenerate.ts";
@@ -691,6 +692,10 @@ export function handler(dashboard: Dashboard, names: Set<string>, port: number) 
       if (req.method === "POST" && path === "/api/asset-detach")
         return await personRoute("Detach", controlOf(config), req, res, (control, who, body) =>
           detachOnThePage(scope, control, who, body),
+        );
+      if (req.method === "POST" && path === "/api/findings/close")
+        return await personRoute("Close a finding", controlOf(config), req, res, (control, who, body) =>
+          closeFindingOnThePage(scope, control, who, body),
         );
       const route = `${req.method} ${path}`;
       if (isPersonalWrite(route)) return await personalWrite(route, scope, url, req, res);

@@ -246,10 +246,12 @@ export const CAPABILITIES: Capability[] = [
     file: "_pipeline/approvals.json",
     routes: ["POST /api/decisions"],
   }),
-  entry("review.findings", "review", "Read the QA findings of each asset", {
+  entry("review.findings", "review", "Read the QA findings of each asset, and close one", {
     pages: ["/activity"],
-    file: "_pipeline/findings.json",
-    routes: ["GET /api/findings"],
+    file: "_pipeline/closed-findings.json",
+    routes: ["GET /api/findings", "POST /api/findings/close"],
+    limit:
+      "only a person closes a finding, on the page: no command does it and the route refuses an agent; the file of the QA agent is never written",
   }),
   entry("review.palette", "review", "See the colour palette and propose a change", {
     pages: ["/settings/style"],
@@ -645,6 +647,7 @@ export const PAGE_PLUMBING: Plumbing[] = [
 
 export const POST_BODIES: Record<string, string> = {
   "POST /api/asset-detach": '{"asset":"ASSET","from":"FROM-ASSET","version":1}',
+  "POST /api/findings/close": '{"id":"ID","asset":"ASSET","view?":"VIEW","round?":"ROUND","pass?":1,"what?":"TEXT"}',
   "POST /api/asset-current": '{"asset":"ASSET","version?":1,"newest?":true}',
   "POST /api/regenerate":
     '{"mode":"agent|new-seed|settings","assets":["ASSET"],"comment":"TEXT","from?":"STEP","version?":1,"settings?":{"STEP":{"KEY":"VALUE"}}}',

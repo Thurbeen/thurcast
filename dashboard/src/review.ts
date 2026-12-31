@@ -13,6 +13,7 @@ import {
 import { basename, dirname, extname, join } from "node:path";
 import { fileIn } from "../../core/src/bulk.ts";
 import { promisify } from "node:util";
+import { type ClosedByAPerson, isSettled, withClosings } from "../../core/src/closed-findings.ts";
 import { clipsOfModel } from "../../core/src/model-clips.ts";
 import { type DrawnAs, drawnAs } from "../../core/src/references/create.ts";
 import { type ProjectConfig, type ViewChecklist, viewChecklist, viewsOf } from "../../core/src/project/index.ts";
@@ -26,7 +27,6 @@ import type { Config, Notify } from "./config.ts";
 import { coverageRows, readJson, records, rigPoseViewOfFile, strings, VIEW_ORDER, viewOfFile } from "./monitor.ts";
 
 const run = promisify(execFile);
-const CLOSED = new Set(["closed", "accepted"]);
 const NOTIFY_TIMEOUT_MS = 15_000;
 const ANY_VIEW = "*";
 
@@ -43,7 +43,7 @@ export type Finding = {
   what?: string;
   fix?: string;
   queued_as?: string;
-};
+} & ClosedByAPerson;
 
 type ManifestAsset = { id: string; views?: string[]; description?: string };
 type ManifestEntry = { name: string; round: string; asset: ManifestAsset };
@@ -88,7 +88,8 @@ function redrawOf(config: Config, finding: Finding, entries: ManifestEntry[]) {
   };
 }
 
-const findingList = (config: Config) => records<Finding>(readJson<unknown>(config.qa.findings, null), ["asset"]);
+export const findingList = (config: Config): Finding[] =>
+  withClosings(config.store, records<Finding>(readJson<unknown>(config.qa.findings, null), ["asset"]));
 
 export function findings(config: Config) {
   if (!config.qa.findings) return { configured: false, items: [] };
@@ -97,7 +98,7 @@ export function findings(config: Config) {
     .map((finding, index) => ({
       ...finding,
       index,
-      open: !CLOSED.has(finding.status ?? ""),
+      open: !isSettled(finding),
       image: existing(config, finding.file),
       redraw: redrawOf(config, finding, entries),
     }))
@@ -440,7 +441,7 @@ function readReviewState(config: Config) {
   const reviewed = reviewedImages(config);
   const unresolved = new Set(
     findingList(config)
-      .filter((f) => !CLOSED.has(f.status ?? ""))
+      .filter((f) => !isSettled(f))
       .map((f) => `${f.asset}|${f.view ?? ANY_VIEW}|${f.round}`),
   );
   const history = new Map<string, Decision[]>();

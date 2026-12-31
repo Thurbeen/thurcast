@@ -11,6 +11,7 @@ import { PipelineCarriedOver, PipelineVersions } from "./schema/pipeline.ts";
 import { ProjectId } from "./schema/project-id.ts";
 import { VersionNumbers } from "./schema/version-numbers.ts";
 import { AttachedResults } from "./schema/attached.ts";
+import { ClosedFindings } from "./schema/closed-findings.ts";
 import { CurrentVersions } from "./schema/current.ts";
 import { GoOns } from "./schema/go-on.ts";
 import { ReviewNotes } from "./schema/review-notes.ts";
@@ -67,6 +68,7 @@ export const SCHEMAS = {
   "regenerate-requests": RegenerateRequests,
   current: CurrentVersions,
   attached: AttachedResults,
+  "closed-findings": ClosedFindings,
   "version-numbers": VersionNumbers,
   "project-id": ProjectId,
   "go-on": GoOns,

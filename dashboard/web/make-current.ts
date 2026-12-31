@@ -22,7 +22,7 @@ type Options = {
 };
 
 const LOST_ANSWER =
-  "The dashboard gave no answer. It may have been recorded: open the asset again before you try once more.";
+  "The dashboard gave no answer. It may have been recorded: reload the page before you try once more.";
 
 const listText = new Intl.ListFormat("en-GB");
 let page: Options = { base: "", toast: () => undefined, render: () => {}, refresh: async () => {} };
@@ -103,7 +103,7 @@ export function forgetTheQuestion() {
 }
 
 export async function sendChange<Answer extends object>(
-  route: "asset-current" | "asset-detach",
+  route: "asset-current" | "asset-detach" | "findings/close",
   body: object,
 ): Promise<Answer | { problem: string; isDecidedSince?: boolean }> {
   const res = await controlled(`${page.base}/api/${route}`, { body }).catch(() => undefined);

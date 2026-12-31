@@ -1,3 +1,4 @@
+import { isSettled, withClosings } from "./closed-findings.ts";
 import { type Dirent, existsSync, globSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { basename, join } from "node:path";
 import { type Approval, parseBatchManifest } from "./documents.ts";
@@ -48,7 +49,6 @@ type Sources = {
 
 const STAGE_ORDER = ["concept", "views", "cutout", "shape", "game"];
 const LOG_TAIL_BYTES = 16 * 1024;
-const CLOSED = new Set(["closed", "accepted"]);
 const key = (asset: string, round: string) => `${asset}\u0000${round}`;
 
 function readOr<T>(path: string, fallback: T): T {
@@ -149,7 +149,10 @@ function sources(store: string, given: LiveSources): Sources {
     store,
     batches,
     logs,
-    findings: given.findings ? listOf<unknown>(readOr(given.findings, [])).filter(isObject).map(textFields) : [],
+    findings: withClosings(
+      store,
+      given.findings ? listOf<unknown>(readOr(given.findings, [])).filter(isObject) : [],
+    ).map(textFields),
     reviewed: new Set(reviewed.map((entry) => key(textOf(entry.asset) ?? "", textOf(entry.round) ?? ""))),
     approvals,
   };
@@ -236,7 +239,7 @@ function qaGate(context: Sources, asset: string, round: string, stage: string, d
     id: f.id ?? "",
     source: "QA agent",
     severity: f.severity ?? "",
-    status: CLOSED.has(f.status ?? "") ? (f.status ?? "") : "open",
+    status: isSettled(f) ? (f.status ?? "") : "open",
     what: f.what ?? "",
     at: "",
   }));

@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
-import { mkdirSync, readdirSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
+import { mkdirSync, readdirSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { before, describe, test } from "node:test";
+import { closeFinding } from "../src/closed-findings.ts";
 import { type Step, type StepsReport, stepsReport } from "../src/steps.ts";
 import { at, liveStore, NOW } from "./live-store.ts";
 
@@ -80,6 +81,15 @@ describe("a live store's steps", () => {
     const redraw = stepOf(report, "lantern", "glow-fix", "concept");
     assert.match(redraw.detail, /redraw for lantern-glow/);
     assert.equal(stepOf(report, "lantern", "glow-fix", "concept.qa").state, "done");
+  });
+
+  test("a finding that a person closed no longer fails the QA gate", () => {
+    const closed = liveStore();
+    const [finding] = JSON.parse(readFileSync(closed.findings, "utf8"));
+    closeFinding(closed.store, finding);
+    const after = stepsReport(closed.store, NOW, { findings: closed.findings, reviewed: closed.reviewed });
+    const qa = stepOf(after, "lantern", "first", "views.qa");
+    assert.deepEqual([qa.state, qa.findings.map(({ status }) => status)], ["queued", ["closed"]]);
   });
 
   test("the owner's approval closes the owner gate, and an older record gets its times from finished", () => {

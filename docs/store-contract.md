@@ -40,6 +40,7 @@ A file is `unreadable` when it is not a regular file, cannot be opened, or a lin
 | `regenerate-requests` | `_pipeline/regenerate-requests.json`: what a person asked to [regenerate](regenerate.md) | the dashboard and the command line |
 | `current` | `_pipeline/current.json`: the version a person keeps as the [current one](pipeline.md#the-current-version) of an asset | the dashboard and the command line |
 | `attached` | `_pipeline/attached.json`: the [results made under another asset name](pipeline.md#attached-results) that an asset shows, each with its reason | the dashboard and the command line |
+| `closed-findings` | `_pipeline/closed-findings.json`: the [QA findings a person closed](dashboard.md#close-a-qa-finding), each with who closed it and when | the dashboard |
 | `version-numbers` | `_pipeline/version-numbers.json`: the [fixed version number](pipeline.md#fixed-version-numbers) of each step whose round holds no `version` | `thurcast store pin-versions`; the runner, for a step that joins such a round later |
 | `project-id` | `_pipeline/project-id.json`: the id that names the project outside its store, 32 random hex characters. It is made once and never replaced, and a moved or copied project keeps it | `init`, or `thurcast store pin-versions` in an older store |
 | `palette-proposals` | `_pipeline/palette-proposals.json` | the review dashboard |

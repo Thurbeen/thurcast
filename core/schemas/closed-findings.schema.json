@@ -1,0 +1,87 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://thurcast.invalid/schemas/closed-findings.schema.json",
+  "type": "object",
+  "required": ["schema", "closed"],
+  "properties": {
+    "schema": {
+      "type": "integer",
+      "const": 1
+    },
+    "closed": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "asset", "closed_by", "closed_at"],
+        "properties": {
+          "id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "number"
+              }
+            ]
+          },
+          "asset": {
+            "type": "string",
+            "minLength": 1
+          },
+          "view": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "number"
+              }
+            ]
+          },
+          "round": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "number"
+              }
+            ]
+          },
+          "pass": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "number"
+              }
+            ]
+          },
+          "what": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "number"
+              }
+            ]
+          },
+          "closed_by": {
+            "type": "string",
+            "const": "owner",
+            "description": "the person: only the page closes a finding, never an agent"
+          },
+          "closed_at": {
+            "$ref": "common.schema.json#/$defs/timestamp"
+          }
+        },
+        "additionalProperties": false
+      }
+    }
+  },
+  "additionalProperties": false,
+  "title": "Closed findings",
+  "description": "_pipeline/closed-findings.json: the findings of the QA agent that a person closed on the page, each named by its fields as the QA agent wrote them; the file of the QA agent is never written, and a finding that it raises again or words otherwise is open again"
+}
