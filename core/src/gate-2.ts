@@ -8,7 +8,7 @@ import { isHeld, runnerLockName } from "./runner/lock.ts";
 import { recordReview } from "./runner/reviews.ts";
 import type { BeforeWriting } from "./seen.ts";
 import type { After } from "./decided-since.ts";
-import { GATE_2_STAGE, seedOf, TRY_INPUT } from "./seeds.ts";
+import { GATE_2_STAGE, keptSeedComment, seedOf, TRY_INPUT } from "./seeds.ts";
 import { texturedTry } from "./textured-try.ts";
 import type { Batch, QueueEntry } from "./runner/schema.ts";
 import { HQ_SEEDS } from "./workers/klein/index.ts";
@@ -97,7 +97,7 @@ export function approveGate2(
       round,
       stage: GATE_2_STAGE,
       decision: "approved",
-      comment: comment?.trim() ? `kept seed ${seed}: ${comment.trim()}` : `kept seed ${seed}`,
+      comment: keptSeedComment(seed, comment),
       by,
       ...(words ? { words } : {}),
     },

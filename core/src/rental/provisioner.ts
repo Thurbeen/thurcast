@@ -1,6 +1,6 @@
 import { setTimeout as sleep } from "node:timers/promises";
 import { own } from "../runner/files.ts";
-import type { StagePlan } from "../runner/plan.ts";
+import { mayStillRun, type StagePlan } from "../runner/plan.ts";
 import { ensureStoreId, storeIdOf } from "../runner/queue.ts";
 import type { Batch, BatchState } from "../runner/schema.ts";
 import { JobFailure, type Transferred } from "../runner/transport.ts";
@@ -119,8 +119,6 @@ function isFedBy(batch: Batch, earlier: string, stageName: string): boolean {
   const needs = batch.stages.find((stage) => stage.stage === stageName)?.needs ?? [];
   return needs.includes(earlier) || needs.some((need) => isFedBy(batch, earlier, need));
 }
-
-const willBeQueued = (plan: StagePlan): boolean => plan.kind === "waiting" && !plan.blockedByFailure;
 
 function addTransfers(record: RentalInstance, transferred: Transferred) {
   const transfers = record.transfers ?? { files: 0, bytes: 0, retries: 0 };
@@ -1038,7 +1036,7 @@ export function openRentals({
         const rentedBefore = group.stages.filter((earlier) => isFedBy(group.batch, earlier, waiting));
         const waitsOnOthersOnly = (plan: StagePlan) =>
           plan.stage === waiting &&
-          willBeQueued(plan) &&
+          mayStillRun(plan) &&
           rentedBefore.every((earlier) => kindOf.get(`${plan.asset}/${earlier}`) === "done");
         const notQueued = ofGroup.filter(waitsOnOthersOnly).length;
         if (notQueued === 0) continue;
@@ -1094,7 +1092,7 @@ export function openRentals({
         return { held: reason };
       }
       const jobs = ofGroup.filter(
-        (plan) => willBeQueued(plan) || (plan.kind === "runnable" && !held.has(plan.key)),
+        (plan) => mayStillRun(plan) || (plan.kind === "runnable" && !held.has(plan.key)),
       ).length;
       renting = rent(group, jobs, `/jobs/${jobKey}`);
       return renting;

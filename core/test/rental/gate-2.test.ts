@@ -14,7 +14,17 @@ import { batchA } from "../../src/workers/klein/index.ts";
 import { batchBTemplate as batchBShapeTries } from "../../src/shape-tries.ts";
 import { writeTries } from "./shape-tries-fixture.ts";
 import { addBatch, cli, cliJson, fakeWorker, readManifestJson, stage, tempDir, type World } from "../runner/support.ts";
-import { enabled, present, standInCutout, rentalWorld, rentedWorker, startProvider, writeSettings } from "./support.ts";
+import {
+  enabled,
+  PRICE_PER_HOUR,
+  present,
+  RTX_4090,
+  standInCutout,
+  rentalWorld,
+  rentedWorker,
+  startProvider,
+  writeSettings,
+} from "./support.ts";
 
 const profile = parseProject(join(import.meta.dirname, "..", "..", "..", "examples", "tabletop", "project.json"));
 const PREVIEW = "preview/r1/design-1.png";
@@ -160,6 +170,37 @@ test("approving gate 2 with a seed queues batch B with that seed's cutouts only"
       ]),
     ),
   );
+});
+
+test("a dry run counts no rental for the batch of a seed that was replaced by one that is not queued", async (t) => {
+  const world = await gate2Waits(t);
+  const settingsFile = join(world.store, "_pipeline", "settings.json");
+  const settings = JSON.parse(readFileSync(settingsFile, "utf8"));
+  settings.rentals.prices = { [RTX_4090]: PRICE_PER_HOUR };
+  writeFileSync(settingsFile, JSON.stringify(settings));
+  const template = batchBTemplate(world);
+  const rented: Batch = JSON.parse(readFileSync(template, "utf8"));
+  const needsShape = { needs: ["shape"], worker: "gpu", placement: "rented" as const };
+  rented.workers = { gpu: rentedWorker() };
+  rented.stages = [stage("shape", { worker: "gpu", placement: "rented" }), stage("paint", needsShape)];
+  writeFileSync(template, JSON.stringify(rented));
+  const keep = (seed: string) =>
+    cli(world, "gate-2", "approve", "scout", "r1", template, "--seed", seed, "--comment", "clean");
+  const rentals = () => {
+    const dryRun = cliJson<{ rentals: unknown[] }>(world, "run", "--dry-run");
+    assert.equal(dryRun.code, 0, dryRun.stderr);
+    return dryRun.report.rentals.length;
+  };
+  const first = keep("1");
+  assert.equal(first.code, 0, first.stderr);
+  assert.equal(rentals(), 1);
+
+  const queue = join(world.store, "_pipeline", "queue");
+  chmodSync(queue, 0o555);
+  assert.notEqual(keep("2").code, 0);
+  chmodSync(queue, 0o755);
+
+  assert.equal(rentals(), 0);
 });
 
 test("changing any cutout after gate 2 voids the approval and batch B waits", async (t) => {

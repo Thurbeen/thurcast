@@ -1,5 +1,6 @@
 import { keptVersion } from "./current-version.ts";
 import type { Manifest, StageRecord } from "./documents.ts";
+import { choiceNotQueued, type KeptChoice } from "./choice-not-queued.ts";
 import { firstMissing } from "./files-as-made.ts";
 import { NAME } from "./compat.ts";
 import { GATE_2_STAGE, seedsOf, WINNER_STAGE } from "./seeds.ts";
@@ -29,7 +30,7 @@ import {
   type Manifests,
 } from "./runner/plan.ts";
 import { readQueue, Refusal } from "./runner/queue.ts";
-import type { Gate, QueueEntry } from "./runner/schema.ts";
+import type { Batch, Gate, QueueEntry } from "./runner/schema.ts";
 import {
   type GateOf,
   isAPlainPicture,
@@ -122,13 +123,22 @@ function pictureToDecide(versions: AssetVersion[], approvedIn3d: StepOfRound[], 
     pictureOf(version, gateOf);
 }
 
-type Decided = { decisions: Reviewed["decisions"]; approvedIn3d: StepOfRound[] };
+const chooseAgain = (
+  asset: string,
+  { round, stage }: StepOfRound,
+  { flag, name, number }: KeptChoice,
+): Continuation => ({
+  because: `${name} is recorded, but its batch is not queued`,
+  next: `${NAME} review approve ${asset} ${round} ${stage} ${flag} ${number} --comment "WHY"`,
+});
+
+type Decided = { decisions: Reviewed["decisions"]; approvedIn3d: StepOfRound[]; batches: Batch[] };
 
 function undecidedAmong(
   manifest: Manifest,
   versions: AssetVersion[],
   planned: Planned[],
-  { decisions, approvedIn3d }: Decided,
+  { decisions, approvedIn3d, batches }: Decided,
 ): Undecided[] {
   const made = doneIn(planned);
   const gateOf = gatesOf(planned);
@@ -141,6 +151,8 @@ function undecidedAmong(
     const { round, stage, record, gate } = one;
     const step = { round, stage };
     if (gate === "qa" && isOpenAt("qa", record)) return [{ ...step, gate }];
+    const notQueued = choiceNotQueued(manifest, one, decisions, batches);
+    if (notQueued) return [{ ...step, gate: "owner", goesOn: chooseAgain(manifest.id, step, notQueued) }];
     const isChosen = isChosenByAnAgent(decisions, record);
     if (!isChosen && !isOpenAt("owner", record)) return [];
     const isThePicture = pictures.some(isSameStep(step));
@@ -191,8 +203,9 @@ export function undecidedIn(
 ): UndecidedSteps {
   const versions = versionsOf(manifest, fixedNumbers(store));
   const approvedIn3d = resultsApproved(versions, planned, decisions);
+  const batches = planned.map(({ batch }) => batch);
   const undecidedOf = (isWanted: (entry: Planned) => boolean) =>
-    undecidedAmong(manifest, versions, planned.filter(isWanted), { decisions, approvedIn3d });
+    undecidedAmong(manifest, versions, planned.filter(isWanted), { decisions, approvedIn3d, batches });
   const waiting = undecidedOf(({ state }) => state !== "stopped");
   const stopped = undecidedOf(({ state }) => state === "stopped");
   const chosen = doneIn(planned)

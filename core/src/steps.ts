@@ -97,6 +97,7 @@ export type Step = {
   state: StepState;
   refused?: true;
   asks_redo?: true;
+  replacedChoice?: true;
   work?: Work;
   notAsked?: NotAsked;
   askedAsKept?: true;
@@ -385,7 +386,14 @@ function stageStep(plan: StagePlan, plans: StagePlan[], worker: string, context:
     work: workOf(plan),
   };
   const empty = { inputs: inputsOf(plan, plans), outputs: [], checks: [], findings: [], decisions: [] };
-  if (plan.kind === "waiting") return { ...base, ...empty, state: "queued", detail: plan.reason };
+  if (plan.kind === "waiting")
+    return {
+      ...base,
+      ...empty,
+      state: "queued",
+      detail: plan.reason,
+      ...(plan.startsFromAReplacedChoice ? { replacedChoice: true } : {}),
+    };
   if (plan.kind === "failed") return { ...base, ...empty, state: "failed", detail: "failed", error: plan.error };
   if (plan.kind === "done") {
     const { record, round } = plan;
@@ -616,7 +624,8 @@ function markWhatReviewAsks(
       if (!notAsked) continue;
       const { version, by, why, next, because } = notAsked;
       step.notAsked = { version, by, why, ...(next ? { next } : {}), ...(because ? { because } : {}) };
-      const reason = why === "file missing" ? `${why}: ${notFoundIn(store)}` : why;
+      const said = next && because ? `${why}; ${because}` : why;
+      const reason = why === "file missing" ? `${why}: ${notFoundIn(store)}` : said;
       step.detail = step.detail.replace(GATE_WAITS[step.gate ?? "owner"], reason);
     }
     if (notAsked && isNotContinued(notAsked)) sayWhyTheNextStepsWait(runs, waiting, manifest);

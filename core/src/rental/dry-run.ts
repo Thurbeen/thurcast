@@ -1,5 +1,13 @@
 import { withoutWhatNobodyContinued } from "../asked-steps.ts";
-import { applyReviews, entryProblems, loadManifests, planBatch, readReviews, type StagePlan } from "../runner/plan.ts";
+import {
+  applyReviews,
+  entryProblems,
+  loadManifests,
+  mayStillRun,
+  planBatch,
+  readReviews,
+  type StagePlan,
+} from "../runner/plan.ts";
 import { stagesHeldAfter } from "../runner/queue.ts";
 import { Refusal } from "../runner/queue.ts";
 import type { QueueEntry } from "../runner/schema.ts";
@@ -53,7 +61,7 @@ export const whatTheRunMayAdd = ({ batch, may_count_more: more }: PlannedRental)
       ]
     : [];
 
-const mayRun = (plan: StagePlan) => plan.kind === "runnable" || (plan.kind === "waiting" && !plan.blockedByFailure);
+const mayRun = (plan: StagePlan) => plan.kind === "runnable" || mayStillRun(plan);
 
 export type DryRun = {
   dry_run: true;

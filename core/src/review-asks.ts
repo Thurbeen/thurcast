@@ -21,7 +21,7 @@ export type NotAsked = {
     | "file missing"
     | typeof NOT_CONTINUED;
 } & Partial<Record<"next" | "because", string>>;
-export type Continuation = { next: string } | { because: string };
+export type Continuation = { next: string; because?: string } | { because: string };
 export const isNotContinued = ({ why }: Pick<NotAsked, "why">) => why === NOT_CONTINUED;
 export type PictureDecidedToo = StepOfRound & { void?: string };
 export type DecidedToo = PictureDecidedToo & { approves: boolean };

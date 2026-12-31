@@ -194,7 +194,7 @@ picture ──► views ──► cutout ──► shape tries ──► winner 
                the next step starts only when it is ordered by name
 ```
 
-An owner gate that a batch puts on views, a cutout, a mask, the winner, an own step or an earlier model asks nobody. It still blocks: the result reads `nothing asked, not continued`, no count includes it, and nothing after it starts, not in a run for its batch, nor in one for another batch. Thurcast never picks a seed or a try by itself. `thurcast status` names the command that goes on, as the `next` of the batch:
+An owner gate that a batch puts on views, a cutout, a mask, the winner, an own step or an earlier model asks nobody. It still blocks: the result reads `nothing asked, not continued`, no count includes it, and nothing after it starts, not in a run for its batch, nor in one for another batch. Thurcast never picks a seed or a try by itself. A kept seed or try that is recorded while its batch could not be queued reads the same, with `seed 2 is recorded, but its batch is not queued`, until it is chosen again; a batch that still starts from the seed or try chosen before it waits meanwhile. `thurcast status` names the command that goes on, as the `next` of the batch:
 
 ```sh
 thurcast review approve ASSET ROUND views --comment "WHY"
