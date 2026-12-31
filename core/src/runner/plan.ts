@@ -6,12 +6,13 @@ import { ContractError } from "../contract.ts";
 import type { Manifest, Review, StageRecord, StageState } from "../documents.ts";
 import { missingSetting, readSettings } from "../rental/settings.ts";
 import { readManifest } from "../store.ts";
-import { GATE_2_STAGE, keptSeedIn, keptTryIn, seedOf, TRY_INPUT, WINNER_STAGE } from "../seeds.ts";
+import { choiceNotQueued, seedsPinnedIn } from "../choice-not-queued.ts";
+import { GATE_2_STAGE, seedOf, TRY_INPUT, WINNER_STAGE } from "../seeds.ts";
 import { sha256OfFileSync } from "./file-hash.ts";
 import { own } from "./files.ts";
 import { type JobIdentity, jobKey } from "./key.ts";
 import { adapterInputName, keptAdapter } from "../adapters.ts";
-import { batchProblems, Refusal } from "./queue.ts";
+import { batchProblems, readQueue, Refusal } from "./queue.ts";
 import type { Batch, Gate, QueueEntry } from "./schema.ts";
 import { bulkRootOf, fileIn, notFoundIn } from "../bulk.ts";
 import { fixedNumbers } from "../version-numbers.ts";
@@ -350,19 +351,32 @@ export const goesOnWithout = (
 ): boolean =>
   RANK[record.state] >= RANK.checked && !decision?.note && goesOnWith(store, { asset, stage, round }, record);
 
+const choiceMissingFrom = (
+  store: string,
+  batch: Batch,
+  manifest: Manifest,
+  step: { stage: string; record: StageRecord },
+  decisions: Reviewed["decisions"],
+): string | undefined => {
+  if (!choiceNotQueued(manifest, step, decisions, [batch])) return undefined;
+  const queued = readQueue(store).map((entry) => entry.batch);
+  const missing = choiceNotQueued(manifest, step, decisions, queued);
+  return missing && `${missing.name} is recorded, but its batch is not queued`;
+};
+
 function replacedSeedOf(
-  { inputs = {}, approved = [] }: Batch["assets"][number],
+  store: string,
+  batch: Batch,
   manifest: Manifest | undefined,
   decisions: Reviewed["decisions"],
 ): string | undefined {
-  const files = Object.values(inputs).flatMap((pins) => Object.values(pins).map(({ file }) => file));
-  for (const { stage, round } of approved) {
-    const cutout = stage === GATE_2_STAGE ? own(own(manifest?.rounds ?? {}, round)?.stages ?? {}, stage) : undefined;
-    const kept = cutout && keptSeedIn(decisions.get(cutout)?.choice?.comment);
-    const ofTheRound = files.filter((file) => file.startsWith(`${stage}/${round}/`));
-    const pinned = new Set(ofTheRound.flatMap((file) => seedOf(file) ?? []));
-    if (kept !== undefined && pinned.size > 0 && !pinned.has(`seed-${kept}`))
-      return `this batch starts from ${[...pinned].join(", ").replaceAll("-", " ")} of round ${round}, and seed ${kept} was kept since`;
+  if (!manifest || batch.regenerates) return undefined;
+  const seeds = seedsPinnedIn([batch], manifest.id).map(({ file }) => seedOf(file)?.replace("-", " "));
+  if (!seeds.length) return undefined;
+  for (const { stages } of Object.values(manifest.rounds)) {
+    const record = own(stages, GATE_2_STAGE);
+    const missing = record && choiceMissingFrom(store, batch, manifest, { stage: GATE_2_STAGE, record }, decisions);
+    if (missing) return `this batch starts from ${[...new Set(seeds)].join(", ")}, and ${missing}`;
   }
   return undefined;
 }
@@ -458,7 +472,7 @@ function planAsset(
     }
     const pins = Object.entries(own(spec.inputs ?? {}, definition.stage) ?? {});
     for (const [name, pinned] of pins) inputs.push({ name, file: pinned.file, sha256: pinned.sha256 });
-    const unpinnedTry = unpinnedTryOf(at, definition, pins, plans.get(WINNER_STAGE), decisions);
+    const unpinnedTry = unpinnedTryOf(store, definition, pins, plans.get(WINNER_STAGE), { manifest, decisions });
     blockedBy ??= unpinnedTry;
     const params = { ...definition.params, ...own(spec.params, definition.stage) };
     const adapter = typeof params.adapter === "string" ? keptAdapter(store, params.adapter) : null;
@@ -513,7 +527,7 @@ function planAsset(
     const done = found !== undefined && isProduced(found.record);
     const stalePin = done ? undefined : stalePinOf(store, spec.id, pins, hashOf);
     const unapproved = done ? undefined : unapprovedOf(store, manifest, spec.approved ?? [], decisions);
-    const replacedSeed = done || batch.regenerates ? undefined : replacedSeedOf(spec, manifest, decisions);
+    const replacedSeed = done ? undefined : replacedSeedOf(store, batch, manifest, decisions);
     const sentBack = redo ? { redo } : {};
     const answeredBy = found ? undefined : redone && decisions.get(redone.record)?.answeredBy;
     if (found && done) plans.set(definition.stage, { ...at, kind: "done", ...found });
@@ -581,20 +595,20 @@ function redoneStep(placed: PlacedStep[], stage: string, decisions: Reviewed["de
 }
 
 function unpinnedTryOf(
-  { batch, asset }: Pick<StagePlan, "batch" | "asset">,
+  store: string,
   definition: Batch["stages"][number],
   pins: [string, { sha256: string }][],
   winner: StagePlan | undefined,
-  decisions: Reviewed["decisions"],
+  { manifest, decisions }: { manifest: Manifest | undefined; decisions: Reviewed["decisions"] },
 ): string | undefined {
   if (!definition.needs.includes(WINNER_STAGE) || winner?.kind !== "done") return undefined;
   const tries = pins.filter(([name]) => TRY_INPUT.test(name));
   const [only] = tries;
-  const kept = keptTryIn(decisions.get(winner.record)?.choice?.comment);
-  const pinned = Number(TRY_INPUT.exec(only?.[0] ?? "")?.[1]);
+  const { batch, asset, record } = winner;
   if (tries.length === 1 && only && winner.record.inputs[only[0]] === only[1].sha256) {
-    if (batch.regenerates || kept === undefined || kept === pinned) return undefined;
-    return `${definition.stage} pins try ${pinned}, and try ${kept} was kept since: approve the winner with thurcast winner approve ${asset} ${winner.round} --try ${kept}`;
+    const step = { stage: WINNER_STAGE, record };
+    const missing = manifest && choiceMissingFrom(store, batch, manifest, step, decisions);
+    return missing && `${definition.stage} pins ${only[0]}, and ${missing}`;
   }
   return `${definition.stage} pins no shape try of this winner: approve the winner with thurcast winner approve ${asset} ${winner.round} [--try <n>]`;
 }

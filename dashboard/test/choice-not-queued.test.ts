@@ -24,7 +24,7 @@ import { type Side, thurcast } from "./command-support.ts";
 function sideWithBatchB(world: World): Side {
   const folder = tempDir("choice-not-queued");
   const template = join(folder, "batch-b.json");
-  const shape = stage("shape", { params: { files: ["shape.txt"] } });
+  const shape = stage("shape", { params: { files: ["shape.txt"], size: 1 } });
   const workers = { fake: fakeWorker(world) };
   writeFileSync(
     template,
@@ -36,14 +36,20 @@ function sideWithBatchB(world: World): Side {
   return { world, config };
 }
 
-function choose(at: Side, asset: string, step: string, ...choice: string[]) {
-  return thurcast(at, "review", "approve", asset, "r1", step, ...choice, "--comment", "clean", "--session", "props");
+function chooseIn(at: Side, round: string, asset: string, step: string, ...choice: string[]) {
+  return thurcast(at, "review", "approve", asset, round, step, ...choice, "--comment", "clean", "--session", "props");
 }
 
-function chooseWhileTheQueueIsLocked(at: Side, asset: string, step: string, ...choice: string[]) {
+const choose = (at: Side, asset: string, step: string, ...choice: string[]) =>
+  chooseIn(at, "r1", asset, step, ...choice);
+
+const chooseWhileTheQueueIsLocked = (at: Side, asset: string, step: string, ...choice: string[]) =>
+  chooseInWhileTheQueueIsLocked(at, "r1", asset, step, ...choice);
+
+function chooseInWhileTheQueueIsLocked(at: Side, round: string, asset: string, step: string, ...choice: string[]) {
   const queue = join(at.world.store, "_pipeline", "queue");
   chmodSync(queue, 0o555);
-  const { stderr } = choose(at, asset, step, ...choice);
+  const { stderr } = chooseIn(at, round, asset, step, ...choice);
   chmodSync(queue, 0o755);
   assert.match(stderr, /is recorded, but its batch could not be queued/);
 }
@@ -69,7 +75,7 @@ function cutSeeds(): Side {
   const world = makeWorld();
   const cutout = stage("cutout", {
     gate: "owner",
-    params: { files: ["seed-1.cutout.png", "seed-2.cutout.png"] },
+    params: { files: ["seed-1.cutout.png", "seed-2.cutout.png"], size: 1 },
   });
   assert.equal(addBatch(world, batch(world, "cutouts", ["jug"], [cutout])).code, 0);
   assert.equal(cli(world, "run").code, 0);
@@ -142,5 +148,65 @@ describe("status after a choice was recorded and its batch was not queued", { co
 
     rmSync(entry);
     assert.equal(standingOf(at, "cutouts"), undefined);
+  });
+
+  test("names a seed that was kept again while the queue holds another one", () => {
+    const at = cutSeeds();
+    assert.equal(choose(at, "jug", "cutout", "--seed", "1").code, 0);
+    cli(at.world, "run");
+    assert.equal(choose(at, "jug", "cutout", "--seed", "2").code, 0);
+    chooseWhileTheQueueIsLocked(at, "jug", "cutout", "--seed", "1");
+
+    assert.deepEqual(summaryOf(standingOf(at, "cutouts")), stillNeeds("seed 1", "jug r1 cutout --seed 1"));
+    assert.equal(standingOf(at, "b-jug")?.standing, "on hold");
+  });
+
+  test("holds the batch of an earlier round when the seed of a later round is not queued", () => {
+    const at = cutSeeds();
+    assert.equal(choose(at, "jug", "cutout", "--seed", "1").code, 0);
+    const again = ["asset", "regenerate", "jug", "--comment", "wider", "--set", "cutout.size=9"];
+    const regenerated = thurcast(at, ...again);
+    assert.equal(regenerated.code, 0, regenerated.stderr);
+    cli(at.world, "run", "--batch", JSON.parse(regenerated.stdout).batch);
+    const round = Object.keys(readManifestJson(at.world, "jug").rounds).find((name) => name !== "r1") as string;
+    chooseInWhileTheQueueIsLocked(at, round, "jug", "cutout", "--seed", "2");
+
+    assert.equal(standingOf(at, "b-jug")?.standing, "on hold");
+    cli(at.world, "run");
+    assert.equal(readManifestJson(at.world, "jug").rounds.r1?.stages.shape, undefined);
+  });
+});
+
+describe("a batch for another seed than the kept one, whose own batch is queued", { concurrency: 2 }, () => {
+  test("starts when it was added to compare the seeds", () => {
+    const at = cutSeeds();
+    assert.equal(choose(at, "jug", "cutout", "--seed", "1").code, 0);
+    const { outputs = {} } = readManifestJson(at.world, "jug").rounds.r1?.stages.cutout ?? {};
+    const [file, sha256] = Object.entries(outputs).find(([path]) => path.includes("seed-2")) as [string, string];
+    const compare = batch(at.world, "compare", ["jug"], [stage("shape", { params: { files: ["shape.txt"] } })]);
+    for (const spec of compare.assets)
+      Object.assign(spec, {
+        approved: [{ stage: "cutout", round: "r1" }],
+        inputs: { shape: { "cutout/seed-2.cutout.png": { file, sha256 } } },
+      });
+    const added = addBatch(at.world, compare);
+    assert.equal(added.code, 0, added.stderr);
+
+    assert.equal(standingOf(at, "compare")?.standing, "ready to start");
+  });
+
+  test("is queued as a rerun of an earlier version", () => {
+    const at = cutSeeds();
+    assert.equal(choose(at, "jug", "cutout", "--seed", "1").code, 0);
+    cli(at.world, "run");
+    const again = ["asset", "regenerate", "jug", "--comment", "wider", "--set", "shape.size=9"];
+    const regenerated = thurcast(at, ...again);
+    assert.equal(regenerated.code, 0, regenerated.stderr);
+    cli(at.world, "run");
+    const round = Object.keys(readManifestJson(at.world, "jug").rounds).find((name) => name !== "r1") as string;
+    assert.equal(choose(at, "jug", "cutout", "--seed", "2").code, 0);
+
+    const rerun = thurcast(at, "batch", "rerun", "jug", "shape", round, "--set", "size=12");
+    assert.equal(rerun.code, 0, rerun.stderr);
   });
 });

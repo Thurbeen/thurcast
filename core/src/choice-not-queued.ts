@@ -20,6 +20,11 @@ type Pins = Record<string, { file: string; sha256: string }>;
 const pinsOf = (batches: Batch[], asset: string): Record<string, Pins>[] =>
   batches.flatMap(({ assets }) => assets.filter(({ id }) => id === asset).map(({ inputs }) => inputs ?? {}));
 
+export const seedsPinnedIn = (batches: Batch[], asset: string) =>
+  pinsOf(batches, asset)
+    .flatMap((byStage) => Object.values(byStage).flatMap((pins) => Object.values(pins)))
+    .filter(({ file }) => file.startsWith(`${GATE_2_STAGE}/`) && seedOf(file) !== undefined);
+
 const recordsOf = ({ rounds }: Manifest) => Object.values(rounds).flatMap(({ stages }) => Object.values(stages));
 
 function isTheLastChoice(manifest: Manifest, stage: string, at: string, decisions: Reviewed["decisions"]): boolean {
@@ -34,12 +39,12 @@ function isSeedQueued(manifest: Manifest, { outputs }: StageRecord, seed: number
   const kept = new Set(
     Object.entries(outputs).flatMap(([path, sha256]) => (seedOf(path) === `seed-${seed}` ? sha256 : [])),
   );
-  const isPinned = pinsOf(batches, manifest.id).some((byStage) =>
-    Object.values(byStage).some((pins) =>
-      Object.values(pins).some(({ file, sha256 }) => file in outputs && kept.has(sha256)),
-    ),
+  const pinned = seedsPinnedIn(
+    batches.filter(({ regenerates }) => !regenerates),
+    manifest.id,
   );
-  return isPinned || recordsOf(manifest).some(({ inputs }) => Object.values(inputs).some((sha256) => kept.has(sha256)));
+  if (pinned.length > 0) return pinned.some(({ file, sha256 }) => file in outputs && kept.has(sha256));
+  return recordsOf(manifest).some(({ inputs }) => Object.values(inputs).some((sha256) => kept.has(sha256)));
 }
 
 function isTryQueued(manifest: Manifest, { inputs }: StageRecord, kept: number, batches: Batch[]): boolean {
