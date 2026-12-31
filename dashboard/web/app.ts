@@ -1444,8 +1444,8 @@ async function loadProvenance(path: string) {
     () => "none" as const,
   );
   state.provenance.set(path, found);
+  viewerWaitsForItsDetails = true;
   render();
-  renderLightbox();
 }
 
 function provenancePanel(path: string | undefined, { namesTheRun = true } = {}): string {
@@ -1616,7 +1616,8 @@ document.addEventListener(
   "pointerdown",
   (event) => {
     releaseThePress();
-    aControlIsPressed = event.button === 0 && Boolean((event.target as Element).closest?.("button, a, summary"));
+    aControlIsPressed =
+      event.button === 0 && Boolean((event.target as Element).closest?.("button, a, summary, [data-action]"));
   },
   true,
 );
@@ -1674,6 +1675,7 @@ function render() {
   coverList();
   followFocus();
   showGrid(keepGrid);
+  if (viewerWaitsForItsDetails) renderLightbox();
   keepCurrentInFilm();
   dockTurntables(keepTurntable);
   settleVersionRow();
@@ -4106,7 +4108,10 @@ function closeLightbox() {
   lightboxOpener = undefined;
 }
 
+let viewerWaitsForItsDetails = false;
+
 function renderLightbox() {
+  viewerWaitsForItsDetails = false;
   const box = state.lightbox;
   document.documentElement.style.overflow = box ? "hidden" : "";
   if (!box) {
