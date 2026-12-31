@@ -168,6 +168,7 @@ describe("a result made under another name is attached to an asset", () => {
       by,
       decision: "asset attach",
       named: ["lantern", STYLE_TEST],
+      versions: [1],
       words: "put the violet one there",
     });
   });

@@ -63,7 +63,9 @@ const attach = (scope: Scope, link: Link, reason: string, said: Said): Promise<A
       attached: added,
       already: wanted.filter(isAttached),
       back: added.length && (only || isAllOfIt) ? commandIn(scope, `asset detach ${asset} ${from}${only}`) : null,
-      ...(added.length ? recordWords(store, said, "asset attach", [asset, from], attached_at) : {}),
+      ...(added.length
+        ? recordWords(store, said, { decision: "asset attach", named: [asset, from], versions: added, at: attached_at })
+        : {}),
     };
   });
 
@@ -86,7 +88,7 @@ const detach = (scope: Scope, link: Link, said: Said): Promise<Detached & WordsN
       asset,
       from,
       detached: gone.map((each) => each.version),
-      ...recordWords(store, said, "asset detach", [asset, from]),
+      ...recordWords(store, said, { decision: "asset detach", named: [asset, from] }),
     };
   });
 

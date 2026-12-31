@@ -9,11 +9,11 @@ import { StatedDecision } from "../../core/src/schema/stated-decision.ts";
 export const AS_STATED =
   "once the person said so in the chat; it is written to the store's record of stated decisions with this session's name";
 
-export type DamagedLine = { line: number; why: string };
+export type DamagedLine = { line: number | null; why: string };
 type StatedRecord = { decisions: StatedDecision[]; damaged: DamagedLine[] };
 
 const WORDS_FOLLOW_WITHIN_MS = 200;
-const WORDS_NOT_READ = "words not read: the record of stated decisions is damaged";
+const WORDS_NOT_READ = "words not read: the record of stated decisions cannot be read in full";
 
 export const statedPath = (store: string) => join(store, PIPELINE, "stated-decisions.jsonl");
 
@@ -26,12 +26,16 @@ export type WordsNotRecorded = { words_not_recorded?: string };
 export function recordWords(
   store: string,
   { by, words }: Said,
-  decision: string,
-  named: string[],
-  at = new Date().toISOString(),
+  {
+    at = new Date().toISOString(),
+    named,
+    ...decided
+  }: Pick<StatedDecision, "decision" | "named" | "versions"> & {
+    at?: string | undefined;
+  },
 ): WordsNotRecorded {
   try {
-    if (words && named.length) append(store, { at, by, decision, named, words });
+    if (words && named.length) append(store, { at, by, ...decided, named, words });
     return {};
   } catch (error) {
     return { words_not_recorded: (error as Error).message };
@@ -42,17 +46,31 @@ export const wordsLost = ({ words_not_recorded: why }: WordsNotRecorded) =>
   why === undefined ? [] : [`the words of the person were not recorded: ${why}`];
 
 function append(store: string, stated: StatedDecision) {
-  appendFileSync(statedPath(store), `${JSON.stringify(stated)}\n`);
+  const path = statedPath(store);
+  const isCutShort = existsSync(path) && !/(^|\n)$/.test(readFileSync(path, "utf8").slice(-1));
+  appendFileSync(path, `${isCutShort ? "\n" : ""}${JSON.stringify(stated)}\n`);
+}
+
+function decisionIn(line: string): StatedDecision {
+  const stated = parse(StatedDecision, JSON.parse(line), "the decision");
+  if (Number.isNaN(Date.parse(stated.at))) throw new Error(`${stated.at} is no date`);
+  return stated;
 }
 
 export function statedRecord(store: string): StatedRecord {
   const path = statedPath(store);
   const record: StatedRecord = { decisions: [], damaged: [] };
   if (!existsSync(path)) return record;
-  for (const [index, line] of readFileSync(path, "utf8").split("\n").entries()) {
+  let text: string;
+  try {
+    text = readFileSync(path, "utf8");
+  } catch (error) {
+    return { decisions: [], damaged: [{ line: null, why: (error as Error).message }] };
+  }
+  for (const [index, line] of text.split("\n").entries()) {
     if (!line) continue;
     try {
-      record.decisions.push(parse(StatedDecision, JSON.parse(line), "the decision"));
+      record.decisions.push(decisionIn(line));
     } catch (error) {
       record.damaged.push({ line: index + 1, why: (error as Error).message });
     }
@@ -62,7 +80,7 @@ export function statedRecord(store: string): StatedRecord {
 
 export const readStated = (store: string): StatedDecision[] => statedRecord(store).decisions;
 
-type Decided = Omit<StatedDecision, "words">;
+type Decided = Omit<StatedDecision, "words" | "versions"> & { version: number };
 
 const isWrittenWith = (decided: Decided) => (stated: StatedDecision) => {
   const later = Date.parse(stated.at) - Date.parse(decided.at);
@@ -70,6 +88,7 @@ const isWrittenWith = (decided: Decided) => (stated: StatedDecision) => {
     stated.decision === decided.decision &&
     stated.by === decided.by &&
     stated.named.join("\n") === decided.named.join("\n") &&
+    (stated.versions?.includes(decided.version) ?? true) &&
     later >= 0 &&
     later < WORDS_FOLLOW_WITHIN_MS
   );

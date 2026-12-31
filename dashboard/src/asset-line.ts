@@ -165,11 +165,12 @@ const saidIn = (said: string | undefined) => (said === undefined ? {} : { said }
 const saidOfTheLink = (
   record: StatedRecord,
   asset: string,
-  { from, attached_at: at, attached_by: by }: AttachedResult,
-) => saidIn(saidWith(record, { at, by, decision: "asset attach", named: [asset, from] }));
+  { from, version, attached_at: at, attached_by: by }: AttachedResult,
+) => saidIn(saidWith(record, { at, by, decision: "asset attach", named: [asset, from], version }));
 
 function withItsWords(store: string, asset: string, kept: KeptVersion): NonNullable<AssetLine["kept_version"]> {
-  const decided = { at: kept.kept_at, by: keptBy(kept), decision: "asset current", named: [asset] };
+  const { version, kept_at: at } = kept;
+  const decided = { at, by: keptBy(kept), decision: "asset current", named: [asset], version };
   return { ...kept, ...saidIn(saidWith(statedRecord(store), decided)) };
 }
 

@@ -7,5 +7,6 @@ export const StatedDecision = Type.Object({
   decision: Type.String({ minLength: 1 }),
   named: Type.Array(Type.String()),
   words: Type.Optional(Type.String()),
+  versions: Type.Optional(Type.Array(Type.Integer({ minimum: 1 }))),
 });
 export type StatedDecision = Static<typeof StatedDecision>;

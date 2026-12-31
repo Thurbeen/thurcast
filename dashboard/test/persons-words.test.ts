@@ -95,7 +95,7 @@ test("a Fleet Task keeps a version as current with the words of the person, and 
   assert.deepEqual(kept, { version: 1, kept_by: THROUGH, was: 1 });
   assert.deepEqual(
     readStated(at.world.store).map(({ at: _at, ...stated }) => stated),
-    [{ by: THROUGH, decision: "asset current", named: ["lantern"], words: WORDS }],
+    [{ by: THROUGH, decision: "asset current", named: ["lantern"], versions: [1], words: WORDS }],
   );
 });
 

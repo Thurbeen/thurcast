@@ -93,9 +93,18 @@ function change(scope: Scope, { asset, version: wanted, session, said, after: sh
         was,
       });
   }
-  const { current, versions: after } = isTheSame ? { current: was, versions } : assetLine(scope, asset);
   const kept_at = keptVersion(store, asset)?.kept_at ?? null;
-  const written = said && !isTheSame ? recordWords(store, said, "asset current", [asset], kept_at ?? undefined) : {};
+  const versionsDecided = wanted === "newest" ? {} : { versions: [wanted] };
+  const written =
+    said && !isTheSame
+      ? recordWords(store, said, {
+          decision: "asset current",
+          named: [asset],
+          ...versionsDecided,
+          at: kept_at ?? undefined,
+        })
+      : {};
+  const { current, versions: after } = isTheSame ? { current: was, versions } : assetLine(scope, asset);
   const before = kept ? String(kept.version) : "--newest";
   return {
     asset,

@@ -1,11 +1,12 @@
 import assert from "node:assert/strict";
-import { appendFileSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { appendFileSync, chmodSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { before, beforeEach, describe, test } from "node:test";
 import { saveAttached } from "../../core/src/attached.ts";
 import { keepVersion } from "../../core/src/current-version.ts";
 import type { AssetLine } from "../src/asset-line.ts";
 import type { StatedList } from "../src/decision-list.ts";
+import { recordWords } from "../src/stated.ts";
 import { answer, lines, type Side, snapshot } from "./command-support.ts";
 import { addStyleTest, storeOfVersions, STYLE_TEST } from "./version-store.ts";
 
@@ -13,6 +14,7 @@ const RECORD = join("_pipeline", "stated-decisions.jsonl");
 const CHAT = "owner, through session lamp-chat";
 const SESSION = ["--session", "lamp-chat"];
 const NO_WORDS = "words not recorded";
+const WORDS_NOT_READ = "words not read: the record of stated decisions cannot be read in full";
 
 describe("the decisions a person stated in a chat are shown", () => {
   let at: Side;
@@ -64,20 +66,20 @@ describe("the decisions a person stated in a chat are shown", () => {
     assert.deepEqual(decisionsOn(id), ["idea ready"]);
     assert.deepEqual(decisionsOn(id.slice(0, 4)), ["idea ready"]);
     assert.deepEqual(decisionsOn("anvil"), []);
-    assert.match(lines(at, "decision", "list", "anvil"), /no decision on anvil was stated in a chat/);
+    assert.match(lines(at, "decision", "list", "anvil"), /this record has no decision on anvil/);
     assert.match(lines(at, "decision", "list", id), /idea ready {2}Clay lamp \(/);
   });
 
   test("a damaged line is named and skipped, and the others are shown", () => {
     writeFileSync(
       record(),
-      `${stated(12, "asset current", ["lantern"], "keep it")}{"at":"2026-12-1\n[]\n${stated(14, "approve undo", ["anvil"], "no")}`,
+      `${stated(12, "asset current", ["lantern"], "keep it")}{"at":"2026-12-1\n[]\n${stated(13, "asset current", ["lantern"], "x").replace("2026-12-13", "2026-13-45")}${stated(14, "approve undo", ["anvil"], "no")}`,
     );
     const { decisions, damaged } = list();
     assert.equal(decisions.length, 2);
     assert.deepEqual(
       damaged.map(({ line }) => line),
-      [2, 3],
+      [2, 3, 4],
     );
     assert.match(lines(at, "decision", "list"), /line 2 of .*stated-decisions\.jsonl is damaged and was left out: /);
   });
@@ -118,9 +120,63 @@ describe("the decisions a person stated in a chat are shown", () => {
     assert.deepEqual(attachedSaid(), [[1, "“put it there”"]]);
   });
 
+  test("two links made at the same moment keep their own words", () => {
+    const at_once = "2026-12-12T10:00:00.000Z";
+    const link = { from: "anvil", reason: "same lamp", attached_by: CHAT };
+    saveAttached(at.world.store, "lantern", [
+      { ...link, version: 1, attached_at: "2026-12-12T09:59:59.950Z" },
+      { ...link, version: 2, attached_at: at_once },
+    ]);
+    recordWords(
+      at.world.store,
+      { by: CHAT, words: "only the second" },
+      { decision: "asset attach", named: ["lantern", "anvil"], versions: [2], at: at_once },
+    );
+    assert.deepEqual(attachedSaid().sort(), [
+      [1, NO_WORDS],
+      [2, "“only the second”"],
+    ]);
+  });
+
   test("a damaged line keeps the asset readable, and missing words then say why", () => {
     answer(at, "asset", "current", "lantern", "3", ...SESSION, "--words", "three is better");
     writeFileSync(record(), readFileSync(record(), "utf8").slice(0, 40));
-    assert.equal(lineOf().kept_version?.said, "words not read: the record of stated decisions is damaged");
+    assert.equal(lineOf().kept_version?.said, WORDS_NOT_READ);
+  });
+
+  test("a record that cannot be read stops nothing, and every answer says so", () => {
+    writeFileSync(record(), stated(12, "asset current", ["lantern"], "keep it"));
+    chmodSync(record(), 0o000);
+    try {
+      const kept = answer<{ changed: boolean; words_not_recorded?: string }>(
+        at,
+        ...["asset", "current", "lantern", "3", ...SESSION, "--words", "three is better"],
+      );
+      assert.equal(kept.changed, true);
+      assert.match(kept.words_not_recorded ?? "", /EACCES/);
+      assert.equal(lineOf().kept_version?.said, WORDS_NOT_READ);
+      assert.match(lines(at, "decision", "list"), /stated-decisions\.jsonl cannot be read: .*EACCES/);
+      answer(at, "asset", "current", "lantern", "--newest", ...SESSION);
+    } finally {
+      chmodSync(record(), 0o644);
+    }
+  });
+
+  test("words written after a line that was cut short are kept", () => {
+    writeFileSync(record(), stated(12, "asset current", ["lantern"], "keep it").slice(0, 40));
+    answer(at, "asset", "current", "lantern", "3", ...SESSION, "--words", "three is better");
+    const { decisions, damaged } = list("lantern");
+    assert.deepEqual(
+      decisions.map(({ said }) => said),
+      ["“three is better”"],
+    );
+    assert.deepEqual(
+      damaged.map(({ line }) => line),
+      [1],
+    );
+  });
+
+  test("with nothing to show, it says which decisions are kept elsewhere", () => {
+    assert.match(lines(at, "decision", "list", "anvil"), /run list has the reviews and picks/);
   });
 });

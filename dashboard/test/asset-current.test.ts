@@ -121,7 +121,7 @@ describe("a person keeps an older version of an asset as the current one", () =>
     );
     assert.match(
       lines(at, "asset", "versions", "lantern"),
-      /current: Version 3 \(kept by owner, through session lamp-chat\)/,
+      /current: Version 3 \(kept by owner, through session lamp-chat: words not recorded\)/,
     );
     const events = () => readFileSync(join(at.world.store, EVENTS), "utf8");
     const before = [documentOf(at), events()];
