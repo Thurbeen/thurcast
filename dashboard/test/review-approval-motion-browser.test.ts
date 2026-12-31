@@ -178,7 +178,7 @@ describe(`Approving one image after another with ${WAITING} waiting and live upd
     const strip = () => browser.evaluate<number>("document.querySelectorAll('.inbox-item').length");
     const before = await strip();
     const point = await browser.evaluate<{ x: number; y: number }>(
-      "(() => { window.pressed = document.querySelector('[data-action=step-approve]'); const r = window.pressed.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; })()",
+      "(() => { document.addEventListener('pointerdown', (event) => { window.pressed = event.target.closest('[data-action=step-approve]'); }, { capture: true, once: true }); const r = document.querySelector('[data-action=step-approve]').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; })()",
     );
     const mouse = (type: string) =>
       browser.send("Input.dispatchMouseEvent", { type, ...point, button: "left", clickCount: 1 });

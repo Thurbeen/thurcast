@@ -1466,7 +1466,6 @@ async function loadProvenance(path: string) {
   );
   state.provenance.set(path, found);
   render();
-  renderLightbox();
 }
 
 function provenancePanel(path: string | undefined, { namesTheRun = true } = {}): string {
@@ -1695,6 +1694,7 @@ function render() {
   coverList();
   followFocus();
   showGrid(keepGrid);
+  if (state.lightbox) renderLightbox();
   keepCurrentInFilm();
   dockTurntables(keepTurntable);
   settleVersionRow();
