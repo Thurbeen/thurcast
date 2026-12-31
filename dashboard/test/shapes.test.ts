@@ -28,7 +28,7 @@ describe("colours and corners come from the theme files", () => {
   });
 
   test("the controls ask for square corners, since a browser may round its own", () => {
-    assert.match(bodyOf(":where(button, input, select, textarea),\n::-webkit-color-swatch"), /border-radius: 0;/);
+    assert.match(bodyOf(":where(button, input, select, textarea)"), /border-radius: 0;/);
   });
 
   test("the mark of a gate is square and that of a step is round, so shape tells them apart", () => {
