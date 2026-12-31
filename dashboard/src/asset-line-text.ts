@@ -116,7 +116,7 @@ const resultLines = ({ results }: Pick<PlacedEntry, "results">) =>
 
 const indented = (lines: string[]) => lines.map((line) => `     ${line}`);
 
-export const onOneLine = (text: string) => text.replace(/\s*\n\s*/g, " ");
+export const onOneLine = (text: string) => text.replace(/\s*[\r\n]\s*/g, " ");
 
 const saidText = ({ said }: { said?: string | undefined }) => (said ? `: ${onOneLine(said)}` : "");
 

@@ -8,6 +8,7 @@ import { makeWorld, tempDir, type World } from "../../core/test/runner/support.t
 import { PERSONAL_WRITES, type Scope } from "../src/api.ts";
 import { loadDashboard } from "../src/config.ts";
 import { Refused } from "../src/review.ts";
+import type { StatedList } from "../src/decision-list.ts";
 import { readStated } from "../src/stated.ts";
 
 const CLI = join(import.meta.dirname, "..", "src", "launch.mjs");
@@ -177,6 +178,14 @@ test("an agent creates the assets of the list the person chose, and only those",
       .at(-1),
     [THROUGH, "asset create-listed", [first.id]],
   );
+  for (const asked of [first.name, first.id, ""]) {
+    const { decisions } = thurcast<StatedList>(at, "decision", "list", ...(asked ? [asked] : []));
+    assert.deepEqual(
+      decisions.filter(({ decision }) => decision === "asset create-listed").map(({ named }) => named),
+      [[{ id: first.id, asset: first.name }]],
+      asked,
+    );
+  }
   const again = run(at, "asset", "create-listed", first.id);
   assert.equal(again.code, 1, again.stdout);
   assert.match(again.stderr, new RegExp(`${first.name} already exists as an asset: nothing was created`));

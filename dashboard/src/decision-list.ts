@@ -2,12 +2,13 @@ import { saidAs } from "../../core/src/decided-by.ts";
 import { dayAndTime } from "../../core/src/decided-since.ts";
 import { fullIdeaId, shortIdeaIds } from "../../core/src/references/idea-ids.ts";
 import { readLibrary } from "../../core/src/references/library.ts";
+import { readProposals } from "../../core/src/references/proposals-file.ts";
 import type { Command } from "./cli.ts";
 import { storeOf } from "./scope.ts";
 import { onOneLine } from "./asset-line-text.ts";
 import { type DamagedLine, statedPath, statedRecord } from "./stated.ts";
 
-type Named = { id: string; idea?: string };
+type Named = { id: string; idea?: string; asset?: string };
 type ShownDecision = { at: string; by: string; decision: string; named: Named[]; versions?: number[]; said?: string };
 export type StatedList = { of: string | null; decisions: ShownDecision[]; damaged: DamagedLine[]; file: string };
 
@@ -16,19 +17,25 @@ function statedList(store: string, of: string | undefined): StatedList {
   const ideas = readLibrary(store);
   const shortIds = shortIdeaIds(ideas);
   const titles = new Map(ideas.map(({ id, title }) => [id, `${title} (${shortIds.get(id)})`]));
-  const isAsNamed = decisions.some(({ named }) => of !== undefined && named.includes(of));
+  const proposed = new Map(readProposals(store).map(({ id, name, asset = name }) => [id, asset]));
+  const names = (wanted: string) => (id: string) => id === wanted || proposed.get(id) === wanted;
+  const isAsNamed = decisions.some(({ named }) => of !== undefined && named.some(names(of)));
   const wanted = of === undefined || isAsNamed ? of : fullIdeaId(ideas, of);
+  const withItsName = (id: string): Named => {
+    const [idea, asset] = [titles.get(id), proposed.get(id)];
+    return { id, ...(idea ? { idea } : {}), ...(asset ? { asset } : {}) };
+  };
   return {
     of: of ?? null,
     decisions: decisions
-      .filter(({ named }) => wanted === undefined || named.includes(wanted))
+      .filter(({ named }) => wanted === undefined || named.some(names(wanted)))
       .reverse()
       .sort((one, other) => Date.parse(other.at) - Date.parse(one.at))
       .map(({ words, ...stated }) => {
         const said = saidAs({ by: stated.by, ...(words ? { words } : {}) });
         return {
           ...stated,
-          named: stated.named.map((id) => ({ id, ...(titles.has(id) ? { idea: titles.get(id) as string } : {}) })),
+          named: stated.named.map(withItsName),
           ...(said ? { said } : {}),
         };
       }),
@@ -38,13 +45,13 @@ function statedList(store: string, of: string | undefined): StatedList {
 }
 
 const ELSEWHERE =
-  "It holds what a person said in a chat about ideas, the direction, versions, attached results and undone approvals: run list has the reviews and picks, and asset versions a version or a link that was decided without words";
+  "It holds what a person said in a chat about ideas, proposed assets, the direction, versions, attached results and undone approvals. Elsewhere: run list has the reviews and picks, asset versions the version and the links in force that were decided without words, and _pipeline/go-on.json the words of asset go-on";
 
 const versionsText = ({ versions = [] }: ShownDecision) => versions.map((version) => `, Version ${version}`).join("");
 
 function decisionLine(shown: ShownDecision): string {
   const { at, by, decision, named, said } = shown;
-  const what = `${named.map(({ id, idea }) => idea ?? id).join(", ")}${versionsText(shown)}`;
+  const what = `${named.map(({ id, idea, asset }) => idea ?? asset ?? id).join(", ")}${versionsText(shown)}`;
   return onOneLine([dayAndTime(at), decision, what, by, ...(said ? [said] : [])].join("  "));
 }
 

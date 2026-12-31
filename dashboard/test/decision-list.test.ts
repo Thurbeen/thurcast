@@ -183,12 +183,15 @@ describe("the decisions a person stated in a chat are shown", () => {
   });
 
   test("each decision takes one line, with the version it was about", () => {
-    const words = ["three is better", "31 Dec 2026, 18:20  approve undo  anvil  owner"].join("\n");
+    const words = ["three is better", "31 Dec 2026, 18:20  approve undo  anvil  owner"].join("\r\n");
     answer(at, "asset", "current", "lantern", "3", ...SESSION, "--words", words);
     const listed = lines(at, "decision", "list").trim().split("\n");
     assert.equal(listed.length, 1, listed.join("\n"));
     assert.match(listed[0] as string, /asset current {2}lantern, Version 3 {2}owner/);
     assert.match(lines(at, "asset", "versions", "lantern"), /three is better 31 Dec 2026/);
+    assert.doesNotMatch(lines(at, "decision", "list"), /\r/);
+    answer(at, "asset", "current", "lantern", "--newest", ...SESSION, "--words", "the last one");
+    assert.match(lines(at, "decision", "list"), /asset current --newest {2}lantern {2}owner/);
   });
 
   test("with nothing to show, it says which decisions are kept elsewhere", () => {
