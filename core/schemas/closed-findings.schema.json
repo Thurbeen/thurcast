@@ -15,26 +15,58 @@
         "required": ["id", "asset", "closed_by", "closed_at"],
         "properties": {
           "id": {
-            "type": "string",
-            "minLength": 1
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "number"
+              }
+            ]
           },
           "asset": {
             "type": "string",
             "minLength": 1
           },
           "view": {
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "number"
+              }
+            ]
           },
           "round": {
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "number"
+              }
+            ]
           },
           "pass": {
-            "type": "number",
-            "description": "the QA pass that raised it: a later pass raises it again"
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "number"
+              }
+            ]
           },
           "what": {
-            "type": "string",
-            "description": "what the finding said when it was closed"
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "number"
+              }
+            ]
           },
           "closed_by": {
             "type": "string",
@@ -51,5 +83,5 @@
   },
   "additionalProperties": false,
   "title": "Closed findings",
-  "description": "_pipeline/closed-findings.json: the findings of the QA agent that a person closed on the page; the file of the QA agent is never written, and a finding that it raises again or words otherwise is open again"
+  "description": "_pipeline/closed-findings.json: the findings of the QA agent that a person closed on the page, each named by its fields as the QA agent wrote them; the file of the QA agent is never written, and a finding that it raises again or words otherwise is open again"
 }

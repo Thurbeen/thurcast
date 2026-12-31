@@ -13,6 +13,14 @@ export async function changingAlone<Result>(
   change: () => Result,
 ): Promise<Result> {
   assertRunnerStore(store);
+  return underTheLockOf(store, document, change);
+}
+
+export async function underTheLockOf<Result>(
+  store: string,
+  document: "current" | "attached" | "closed-findings",
+  change: () => Result,
+): Promise<Result> {
   const held = await lock(lockNameOf(store, document), `process ${process.pid}`);
   try {
     return change();

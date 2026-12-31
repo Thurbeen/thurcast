@@ -303,6 +303,7 @@ type Monitor = {
   latest: Image[];
 };
 type Finding = {
+  index: number;
   id: string;
   asset: string;
   kind?: string;
@@ -4789,9 +4790,9 @@ function connect() {
     const changed = cameBack || (before ? before !== whatIsCounted(summary) : !pageLoaded && loadsInFlight === 0);
     if (changed && route() !== "workflow") {
       const r = route();
-      if (r === "qa" && !cameBack) state.findings = undefined;
       if (r === "review" && !composing && !cameBack) state.review = undefined;
-      const readsAgain = cameBack ? !inSettings(r) : ASSET_ROUTES.includes(r) && !(r === "all" && composing);
+      const isReadInPlace = r === "qa" || (ASSET_ROUTES.includes(r) && !(r === "all" && composing));
+      const readsAgain = cameBack ? !inSettings(r) : isReadInPlace;
       load(readsAgain).catch(() => {
         isAway ||= cameBack;
       });
@@ -4901,7 +4902,7 @@ initCloseFinding({
   toast,
   render,
   refresh: () => load(true),
-  findingWith: (id) => state.findings?.find((finding) => finding.id === id),
+  findings: () => state.findings ?? [],
 });
 initRental({ base: BASE, toast, refresh: render });
 initCapabilities({ base: BASE, toast, render });

@@ -22,7 +22,7 @@ type Options = {
 };
 
 const LOST_ANSWER =
-  "The dashboard gave no answer. It may have been recorded: open the asset again before you try once more.";
+  "The dashboard gave no answer. It may have been recorded: reload the page before you try once more.";
 
 const listText = new Intl.ListFormat("en-GB");
 let page: Options = { base: "", toast: () => undefined, render: () => {}, refresh: async () => {} };

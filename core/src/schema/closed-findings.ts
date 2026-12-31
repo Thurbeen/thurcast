@@ -2,16 +2,16 @@ import Type, { type Static } from "typebox";
 import { Timestamp, Version } from "./common.ts";
 
 const closed = { additionalProperties: false } as const;
-const Words = Type.String({ minLength: 1 });
+const AsWritten = Type.Union([Type.String(), Type.Number()]);
 
 export const ClosedFinding = Type.Object(
   {
-    id: Words,
-    asset: Words,
-    view: Type.Optional(Type.String()),
-    round: Type.Optional(Type.String()),
-    pass: Type.Optional(Type.Number({ description: "the QA pass that raised it: a later pass raises it again" })),
-    what: Type.Optional(Type.String({ description: "what the finding said when it was closed" })),
+    id: AsWritten,
+    asset: Type.String({ minLength: 1 }),
+    view: Type.Optional(AsWritten),
+    round: Type.Optional(AsWritten),
+    pass: Type.Optional(AsWritten),
+    what: Type.Optional(AsWritten),
     closed_by: Type.Literal("owner", { description: "the person: only the page closes a finding, never an agent" }),
     closed_at: Timestamp,
   },
@@ -25,7 +25,7 @@ export const ClosedFindings = Type.Object(
     ...closed,
     title: "Closed findings",
     description:
-      "_pipeline/closed-findings.json: the findings of the QA agent that a person closed on the page; the file of the QA agent is never written, and a finding that it raises again or words otherwise is open again",
+      "_pipeline/closed-findings.json: the findings of the QA agent that a person closed on the page, each named by its fields as the QA agent wrote them; the file of the QA agent is never written, and a finding that it raises again or words otherwise is open again",
   },
 );
 export type ClosedFindings = Static<typeof ClosedFindings>;

@@ -3,6 +3,7 @@ import { esc } from "./labels.ts";
 import { focusIfLost, focusOn, sendChange } from "./make-current.ts";
 
 export type ClosableFinding = {
+  index: number;
   id: string;
   asset: string;
   view?: string;
@@ -16,14 +17,18 @@ type Options = {
   toast: (message: string, tone?: string) => unknown;
   render: () => void;
   refresh: () => Promise<void>;
-  findingWith: (id: string) => ClosableFinding | undefined;
+  findings: () => ClosableFinding[];
 };
+
+const NAMING_FIELDS = ["id", "asset", "view", "round", "pass", "what"] as const;
+const isSame = (one: ClosableFinding, other: ClosableFinding) =>
+  NAMING_FIELDS.every((field) => (one[field] ?? undefined) === (other[field] ?? undefined));
 
 let page: Options = {
   toast: () => undefined,
   render: () => {},
   refresh: async () => {},
-  findingWith: () => undefined,
+  findings: () => [],
 };
 let asked: { finding: ClosableFinding; isSending: boolean; problem?: string } | undefined;
 
@@ -38,15 +43,15 @@ export function closingOf(finding: ClosableFinding): string {
   if (finding.closed_at)
     return `<p class="muted">closed by you on ${dayFormat.format(new Date(finding.closed_at))}</p>`;
   if (!finding.open || !finding.id) return "";
-  if (asked?.finding.id === finding.id) return question(asked);
-  return `<p><button type="button" class="btn ghost" data-close-finding="ask" data-id="${esc(finding.id)}">Close this finding…</button></p>`;
+  if (asked && isSame(asked.finding, finding)) return question(asked);
+  return `<p><button type="button" class="btn ghost" data-close-finding="ask" data-index="${finding.index}">Close this finding…</button></p>`;
 }
 
 function cancel() {
-  const id = asked?.finding.id;
+  const index = asked?.finding.index;
   asked = undefined;
   page.render();
-  if (id) focusOn(`[data-close-finding="ask"][data-id="${CSS.escape(id)}"]`);
+  focusOn(`[data-close-finding="ask"][data-index="${index}"]`);
 }
 
 async function close() {
@@ -58,10 +63,12 @@ async function close() {
   const answered = await sendChange("findings/close", { id, asset, view, round, pass, what });
   const isStillAsked = asked === sent;
   if ("problem" in answered) {
-    if (isStillAsked) asked = { ...sent, isSending: false, problem: answered.problem };
-    else page.toast(answered.problem, "error");
+    await page.refresh().catch(() => undefined);
+    const isShown = page.findings().some((finding) => finding.open && isSame(finding, sent.finding));
+    if (isStillAsked) asked = isShown ? { ...sent, isSending: false, problem: answered.problem } : undefined;
+    if (!asked) page.toast(answered.problem, "error");
     page.render();
-    return focusIfLost("#close-finding-problem");
+    return focusIfLost("#close-finding-problem", ".finding-row > summary");
   }
   if (isStillAsked) asked = undefined;
   page.toast(`The finding on ${asset} is closed.`);
@@ -74,10 +81,10 @@ export function initCloseFinding(options: Options) {
   document.addEventListener("click", ({ target }) => {
     const pressed = target instanceof Element ? target.closest("[data-close-finding]") : null;
     if (!(pressed instanceof HTMLButtonElement)) return;
-    const { closeFinding: act, id = "" } = pressed.dataset;
+    const { closeFinding: act, index } = pressed.dataset;
     if (act === "cancel") return cancel();
     if (act === "close") return void close();
-    const finding = page.findingWith(id);
+    const finding = page.findings().find((each) => each.index === Number(index));
     if (!finding) return;
     asked = { finding, isSending: false };
     page.render();

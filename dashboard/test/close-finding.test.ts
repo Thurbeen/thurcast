@@ -61,8 +61,12 @@ describe("closing a QA finding", () => {
     (await (await fetch(`${dashboard.base}/p/demo/api/${path}`)).json()) as Answer;
   const shown = async (id: string) =>
     (await read<{ items: Shown[] }>("findings")).items.find((finding) => finding.id === id) as Shown;
-  const close = async (body: object, headers: Record<string, string> = { Origin: dashboard.base }) => {
-    const answer = await fetch(`${dashboard.base}/p/demo/api/findings/close`, {
+  const close = async (
+    body: object,
+    headers: Record<string, string> = { Origin: dashboard.base },
+    base = dashboard.base,
+  ) => {
+    const answer = await fetch(`${base}/p/demo/api/findings/close`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -138,6 +142,43 @@ describe("closing a QA finding", () => {
     assert.equal((await close({ asset: "lamp" })).status, 400);
   });
 
+  test("only the store's own record says that a person closed a finding", async () => {
+    const claimed = { closed_by: "owner", closed_at: "2026-01-02T03:04:05Z" };
+    raise({ ...HANDLE, ...claimed }, { ...RIM, ...claimed, status: "closed" });
+    for (const id of [HANDLE.id, RIM.id]) {
+      const { closed_by, closed_at } = await shown(id);
+      assert.deepEqual([closed_by, closed_at], [undefined, undefined]);
+    }
+    assert.equal((await shown(HANDLE.id)).open, true);
+  });
+
+  test("a finding is closed whether QA leaves a field out, writes null, or writes a number as text", async () => {
+    raise({ ...HANDLE, view: null, pass: null }, { ...RIM, round: 3, pass: "2" });
+    assert.equal((await close({ ...HANDLE, view: null, pass: undefined })).status, 200);
+    assert.equal((await close({ ...RIM, round: 3, pass: "2" })).status, 200);
+    assert.deepEqual([(await shown(HANDLE.id)).open, (await shown(RIM.id)).open], [false, false]);
+  });
+
+  test("two dashboards that close at the same moment both keep their record", async () => {
+    const other = await startDashboard(["--config", at.config], { env: at.world.env });
+    try {
+      for (let pass = 1; pass <= 15; pass += 1) {
+        raise({ ...HANDLE, pass }, { ...RIM, pass });
+        const answers = await Promise.all([
+          close({ ...HANDLE, pass }),
+          close({ ...RIM, pass }, { Origin: other.base }, other.base),
+        ]);
+        assert.deepEqual(
+          answers.map(({ status }) => status),
+          [200, 200],
+        );
+        assert.deepEqual([(await shown(HANDLE.id)).open, (await shown(RIM.id)).open], [false, false], `pass ${pass}`);
+      }
+    } finally {
+      other.server.kill();
+    }
+  });
+
   const chromium = findChromium();
   describe("in a browser", { skip: chromium ? false : "no Chromium found" }, () => {
     let browser: Browser;
@@ -155,6 +196,47 @@ describe("closing a QA finding", () => {
       await browser.evaluate(`localStorage.setItem('thurcast-fleet-secret', ${JSON.stringify(SECRET)})`);
     });
     after(() => browser?.close());
+
+    const openCards = async () => {
+      await browser.open(`${dashboard.base}/p/demo/activity?tab=qa`, CARD);
+      await browser.evaluate("document.querySelectorAll('.finding-row').forEach((row) => { row.open = true; })");
+    };
+
+    test("asks about the finding of the pressed card when two assets share its id", async () => {
+      raise(HANDLE, { ...RIM, id: HANDLE.id });
+      await openCards();
+      const card = (asset: string) =>
+        `[...document.querySelectorAll('.finding-row')].find((e) => e.querySelector('summary b').textContent === '${asset}')`;
+      for (const asset of ["lamp", "stool"]) {
+        await browser.evaluate(`${card(asset)}.querySelector('[data-close-finding="ask"]').click()`);
+        const questions = "[...document.querySelectorAll('#close-finding-question')].map((e) => e.textContent)";
+        assert.deepEqual(await browser.evaluate(questions), [`Close this finding on ${asset}?`]);
+      }
+    });
+
+    test("shows the new words, and lets the person close them, when QA rewrote the finding meanwhile", async () => {
+      await openCards();
+      await press("Close this finding…");
+      raise({ ...HANDLE, what: "the handle is loose" }, RIM);
+      await press("Close it");
+      await browser.until(`${CARD}?.textContent.includes('the handle is loose')`, "the new words");
+      await press("Close this finding…");
+      await press("Close it");
+      await browser.until(`!${CARD}`, "the finding gone from the open ones");
+    });
+
+    test("keeps the keyboard's place in the list after a finding is closed", async () => {
+      await openCards();
+      await press("Close this finding…");
+      await browser.evaluate(
+        "globalThis.blanked = false; new MutationObserver(() => { globalThis.blanked ||= !document.querySelector('.finding-row'); }).observe(document.body, { childList: true, subtree: true })",
+      );
+      await press("Close it");
+      await browser.until("document.activeElement?.closest('.finding-row')?.id === 'finding-stool-rim'", "the focus");
+      await new Promise((r) => setTimeout(r, 6000));
+      assert.equal(await browser.evaluate("globalThis.blanked"), false);
+      assert.equal(await browser.evaluate("document.activeElement?.closest('.finding-row')?.id"), "finding-stool-rim");
+    });
 
     for (const name of ["laptop", "phone-390"])
       test(`a person closes a finding after a question, and reads who closed it, at ${name}`, async () => {
