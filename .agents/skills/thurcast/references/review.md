@@ -52,4 +52,4 @@ The words are a quotation. Copy them from the person's message in this chat. Nev
 
 Never approve on your own judgement. The picture and the 3D result are the person's.
 
-No command yet, so the person does these on the Review page: the review of final images and the palette. A QA finding is closed only by the person, on the page under Activity › Findings: no command does it and the route refuses an agent, so never close one yourself, and never change the status in the QA file in the person's name. A redo or an approval that would rent over the agent cap is recorded and answers with a `warning`: report it with the estimate ([rent.md](rent.md)).
+No command yet for the review of final images: the person does it on the Review page. A QA finding is closed only by the person, on the page under Activity › Findings: no command does it and the route refuses an agent, so never close one yourself, and never change the status in the QA file in the person's name. A redo or an approval that would rent over the agent cap is recorded and answers with a `warning`: report it with the estimate ([rent.md](rent.md)).

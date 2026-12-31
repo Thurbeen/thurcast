@@ -75,23 +75,6 @@ export const Coverage = Type.Object(
   { title: "Coverage", description: "_pipeline/coverage.json: which inventory items have their images" },
 );
 
-const PaletteProposal = Type.Object({
-  id: Type.String(),
-  at: Timestamp,
-  status: Type.String({ description: "proposed, sampled, accepted or rejected today" }),
-  note: Type.String(),
-  changes: Type.Array(MapOf(Type.String())),
-  notified: Type.Optional(MapOf(Type.Boolean())),
-});
-
-export const PaletteProposals = Type.Object(
-  { version: Version(1), proposals: Type.Array(PaletteProposal) },
-  {
-    title: "Palette proposals",
-    description: "_pipeline/palette-proposals.json, written by the review dashboard, which is outside this package",
-  },
-);
-
 const BatchAsset = Type.Object({
   id: Type.String(),
   kind: Type.String(),

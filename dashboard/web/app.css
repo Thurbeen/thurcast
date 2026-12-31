@@ -112,8 +112,7 @@ button {
   color: inherit;
   -webkit-tap-highlight-color: transparent;
 }
-:where(button, input, select, textarea),
-::-webkit-color-swatch {
+:where(button, input, select, textarea) {
   border-radius: 0;
 }
 img {
@@ -976,15 +975,6 @@ select {
   padding: 4px 10px;
   font-size: 12px;
 }
-input[type="color"] {
-  width: 34px;
-  height: 30px;
-  padding: 0;
-  border: 1px solid var(--field-line);
-  background: none;
-  cursor: pointer;
-  flex: none;
-}
 
 .stepper {
   display: flex;
@@ -1776,16 +1766,6 @@ details.rules ul {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.swatch.added {
-  border-color: var(--moss);
-}
-.swatch.changed {
-  border-color: var(--gold);
-}
-.swatch.removed {
-  opacity: 0.45;
-  text-decoration: line-through;
-}
 .chip-colour {
   width: 38px;
   height: 38px;
@@ -1802,9 +1782,6 @@ details.rules ul {
   display: grid;
   gap: 10px;
   align-content: start;
-}
-.card.accent.changed {
-  border-color: var(--gold);
 }
 .accent-head {
   display: flex;
@@ -1835,42 +1812,6 @@ details.rules ul {
 .accent .strip .tag {
   display: none;
 }
-.proposal .row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin: 8px 0;
-  align-items: center;
-}
-.proposal .row input:not([type="color"]),
-.proposal .row select {
-  flex: 1;
-  min-width: 140px;
-  padding: 8px 10px;
-  font-size: inherit;
-}
-.changes,
-.proposals {
-  list-style: none;
-  padding: 0;
-  margin: 10px 0;
-  display: grid;
-  gap: 6px;
-}
-.changes li {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-.proposals > li {
-  padding: 10px;
-  border: 1px solid var(--line);
-}
-.proposals ul {
-  margin: 6px 0 0;
-  padding-left: 18px;
-}
 .dot {
   display: inline-block;
   width: 11px;
@@ -1887,8 +1828,7 @@ details.rules ul {
   font: 600 16px / 1.32 var(--display);
   flex-wrap: wrap;
 }
-.main > .card,
-.main > .accents + .card {
+.main > .card {
   margin-top: var(--gap);
 }
 .spark {
@@ -1959,19 +1899,13 @@ details.rules ul {
   input[type="search"],
   input[type="text"],
   input:not([type]),
-  select,
-  .proposal .row input:not([type="color"]),
-  .proposal .row select {
+  select {
     font-size: 16px;
   }
   input[type="search"],
   input[type="text"],
   input:not([type]) {
     min-height: 44px;
-  }
-  input[type="color"] {
-    width: 44px;
-    height: 44px;
   }
   .btn {
     min-height: 48px;

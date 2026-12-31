@@ -253,32 +253,10 @@ type AccentSpread = {
   byKind: Record<string, number>;
   assets: { asset: string; kind: string; source: string; round?: string; image?: string }[];
 };
-type Change = {
-  op: string;
-  role?: string;
-  name?: string;
-  hex?: string;
-  rename?: string;
-  asset?: string;
-  kind?: string;
-  accent?: string;
-  text?: string;
-};
-type Proposal = {
-  id: string;
-  at: string;
-  status: string;
-  note: string;
-  changes: Change[];
-  notified?: Record<string, boolean>;
-};
 type PaletteState = {
   configured: boolean;
-  canPropose: boolean;
   colours: Swatch[];
   accents: AccentSpread[];
-  proposals: Proposal[];
-  error?: string;
 };
 type Image = { path: string; asset: string; round: string; view: string; mtime: number };
 type QueueRow = { name: string; state: "done" | "running" | "queued"; expected: number; present: number };
@@ -710,8 +688,6 @@ const state = {
   timelineOf: undefined as string | undefined,
   palette: undefined as PaletteState | undefined,
   device: undefined as Device | undefined,
-  draft2: { changes: [] as Change[], note: "", role: "", name: "", hex: "#7a4b55", target: "", accent: "", spread: "" },
-  saving: false,
   caret: 0,
   paletteAt: 0,
   live: false,
@@ -722,7 +698,7 @@ const state = {
   stageCountsOpen: false,
   fullAnswersOpen: new Set<string>(),
   announcedStandings: undefined as Map<string, string> | undefined,
-  styleEditOpen: false,
+  styleNamesOpen: false,
   openFolds: new Set<string>(),
   assetDetails: undefined as boolean | undefined,
   reviewIndex: 0,
@@ -4225,11 +4201,6 @@ document.addEventListener("click", (event) => {
     regions.main.focus({ preventScroll: true });
   const box = state.lightbox;
   switch (action) {
-    case "style-propose":
-      state.styleEditOpen = true;
-      render();
-      document.querySelector(".style-edit")?.scrollIntoView({ block: "start" });
-      return;
     case "inbox-pick":
       return pickInInbox(itemOf(target.closest<HTMLElement>("[data-key]")?.dataset.key));
     case "compare": {
@@ -4696,7 +4667,7 @@ function rememberFold(fold: HTMLDetailsElement, isOpen: boolean) {
   if (name === "doneRowsOpen") state.doneRowsOpen = isOpen;
   if (name === "stageCountsOpen") state.stageCountsOpen = isOpen;
   if (name === "fullAnswer") state.fullAnswersOpen[isOpen ? "add" : "delete"](batch);
-  if (name === "styleEditOpen") state.styleEditOpen = isOpen;
+  if (name === "styleNamesOpen") state.styleNamesOpen = isOpen;
   if (keepOpen) state.openFolds[isOpen ? "add" : "delete"](keepOpen);
   if (fold.matches(".provenance")) state.provenanceOpen = isOpen;
   if (fold.matches(".switcher") && isOpen !== state.switcherOpen) toggleSwitcher(isOpen);
@@ -5011,58 +4982,7 @@ function start() {
 queueMicrotask(start);
 reportUnconfirmed().catch(() => undefined);
 
-function applyChanges(colours: Swatch[], accents: { name: string; hex: string }[], changes: Change[]) {
-  let preview = colours.map((c) => ({ ...c, mark: "" }));
-  const accentPreview = accents.map((a) => ({ name: a.name, hex: a.hex, mark: "" }));
-  for (const change of changes) {
-    if (change.op === "add")
-      preview.push({ role: change.role ?? "", name: change.name ?? "", hex: change.hex ?? "#000000", mark: "added" });
-    if (change.op === "remove")
-      preview = preview.map((c) => (c.role === change.role && c.name === change.name ? { ...c, mark: "removed" } : c));
-    if (change.op === "adjust")
-      preview = preview.map((c) =>
-        c.role === change.role && c.name === change.name
-          ? { ...c, hex: change.hex ?? c.hex, name: change.rename ?? c.name, mark: "changed" }
-          : c,
-      );
-    if (change.op === "accent")
-      for (const a of accentPreview) if (a.name === change.name) Object.assign(a, { hex: change.hex, mark: "changed" });
-  }
-  return { preview, accentPreview };
-}
-
-function describeChange(c: Change): string {
-  const dot = (hex?: string) => (hex ? `<i class="dot" style="background:${safeHex(hex)}"></i>` : "");
-  switch (c.op) {
-    case "add":
-      return `add ${dot(c.hex)}<b>${esc(c.name)}</b> to ${esc(c.role)} <span class="mono">${esc(c.hex)}</span>`;
-    case "remove":
-      return `remove <b>${esc(c.name)}</b> from ${esc(c.role)}`;
-    case "adjust":
-      return `adjust <b>${esc(c.name)}</b>${c.hex ? ` to ${dot(c.hex)}<span class="mono">${esc(c.hex)}</span>` : ""}${c.rename ? `, renamed ${esc(c.rename)}` : ""}`;
-    case "accent":
-      return `accent <b>${esc(c.name)}</b> becomes ${dot(c.hex)}<span class="mono">${esc(c.hex)}</span>`;
-    case "reassign":
-      return `give ${c.asset ? `asset <b>${esc(c.asset)}</b>` : `kind <b>${esc(c.kind)}</b>`} the accent <b>${esc(c.accent)}</b>`;
-    default:
-      return `accent spread: ${esc(c.text)}`;
-  }
-}
-
-function upsert(change: Change) {
-  const changes = state.draft2.changes.filter(
-    (c) =>
-      !(
-        c.op === change.op &&
-        c.role === change.role &&
-        c.name === change.name &&
-        ["adjust", "accent", "remove"].includes(c.op)
-      ),
-  );
-  state.draft2.changes = [...changes, change];
-}
-
-function swatchGrid(swatches: (Swatch & { mark?: string })[], editable: boolean): string {
+function swatchGrid(swatches: Swatch[]): string {
   const roles = [...new Set(swatches.map((s) => s.role))];
   return roles
     .map(
@@ -5071,18 +4991,12 @@ function swatchGrid(swatches: (Swatch & { mark?: string })[], editable: boolean)
           .filter((s) => s.role === role)
           .map(
             (s) =>
-              `<div class="swatch ${esc(s.mark ?? "")}"><span class="chip-colour" style="background:${safeHex(s.hex)}"></span><div><b>${esc(s.name)}</b><div class="mono">${esc(s.hex)}${s.mark ? ` · ${esc(s.mark)}` : ""}</div></div>${
-                editable && s.mark !== "added"
-                  ? `<input type="color" value="${safeHex(s.hex)}" data-adjust-role="${esc(s.role)}" data-adjust-name="${esc(s.name)}" aria-label="Adjust ${esc(s.name)}" title="adjust"><button class="btn ghost icon" data-remove-role="${esc(s.role)}" data-remove-name="${esc(s.name)}" aria-label="Remove ${esc(s.name)}" title="remove">${icon("remove", "sm")}</button>`
-                  : ""
-              }</div>`,
+              `<div class="swatch"><span class="chip-colour" style="background:${safeHex(s.hex)}"></span><div><b>${esc(s.name)}</b><div class="mono">${esc(s.hex)}</div></div></div>`,
           )
           .join("")}</div></div>`,
     )
     .join("");
 }
-
-const STATUS_TONE: Record<string, string> = { proposed: "wait", sampled: "warn", accepted: "ok", rejected: "attn" };
 
 const START_STATES: ChipState[] = ["waiting-for-you", "running", "queued", "blocked", "failed", "done"];
 
@@ -5122,8 +5036,8 @@ function styleView(): string {
       colours: state.summary?.palette ? (pal?.colours ?? []).map((c) => ({ name: c.name, hex: safeHex(c.hex) })) : null,
       accents: (pal?.accents ?? []).map((a) => ({ name: a.name, hex: safeHex(a.hex) })),
       views: styleViews(),
-      editOpen: state.styleEditOpen,
-      canPropose: pal?.canPropose ?? false,
+      namesOpen: state.styleNamesOpen,
+      directionHref: `${BASE}/ideas?tab=direction`,
       palette: state.summary?.palette ? paletteView() : "",
     }),
   );
@@ -5132,18 +5046,15 @@ function styleView(): string {
 function paletteView(): string {
   const pal = state.palette;
   if (!pal) return waitingFor("palette", "Loading the palette…");
-  const { preview, accentPreview } = applyChanges(pal.colours, pal.accents, state.draft2.changes);
   const accents = pal.accents
     .map((a) => {
-      const shown = accentPreview.find((p) => p.name === a.name);
       const drawn = a.assets.filter((x) => x.image);
       lightboxGroups[`acc-${a.name}`] = drawn.map((x) => ({
         src: img(x.image as string),
         label: `${x.asset} · ${a.name} · ${x.round ?? ""}`,
       }));
-      return `<div class="card accent ${shown?.mark ?? ""}" style="--accent:${safeHex(shown?.hex ?? a.hex)}">
-        <div class="accent-head"><span class="glow"></span><div><b>${esc(a.name)}</b><div class="mono">${esc(shown?.hex ?? a.hex)}${shown?.mark ? " · changed" : ""}</div></div><span class="big">${a.count}</span>
-        ${pal.canPropose ? `<input type="color" value="${safeHex(shown?.hex ?? a.hex)}" data-accent="${esc(a.name)}" aria-label="Change the accent ${esc(a.name)}" title="change this accent">` : ""}</div>
+      return `<div class="card accent" style="--accent:${safeHex(a.hex)}">
+        <div class="accent-head"><span class="glow"></span><div><b>${esc(a.name)}</b><div class="mono">${esc(a.hex)}</div></div><span class="big">${a.count}</span></div>
         <div class="chips">${Object.entries(a.byKind)
           .sort((x, y) => y[1] - x[1])
           .slice(0, 6)
@@ -5158,140 +5069,15 @@ function paletteView(): string {
         <div class="mono">${drawn.length} drawn · ${a.assets.length - drawn.length} planned</div></div>`;
     })
     .join("");
-  const d = state.draft2;
-  const roles = [...new Set(pal.colours.map((x) => x.role))];
-  const editor = pal.canPropose
-    ? `<div class="card proposal">
-      <h2>${icon("swatch")} Propose a change</h2>
-      <p class="muted">Pick a colour on any swatch or accent above to adjust it, or use the rows below. Nothing changes the style guide: saving sends the proposal to the generator, which samples it and records its status.</p>
-      <div class="row"><select id="pp-role" aria-label="Role of the new colour">${roles.map((r) => `<option ${r === d.role ? "selected" : ""}>${esc(r)}</option>`).join("")}</select><input id="pp-name" aria-label="New colour name" placeholder="new colour name" value="${esc(d.name)}"><input type="color" id="pp-hex" aria-label="New colour" value="${safeHex(d.hex)}"><button class="btn ghost" data-action="pp-add">${icon("add", "sm")} Add colour</button></div>
-      <div class="row"><input id="pp-target" list="pp-targets" aria-label="Asset or kind to reassign" placeholder="asset id or kind" value="${esc(d.target)}"><datalist id="pp-targets">${[...new Set(pal.accents.flatMap((a) => a.assets.flatMap((x) => [x.kind, x.asset])))].map((v) => `<option value="${esc(v)}">`).join("")}</datalist>
-        <select id="pp-accent" aria-label="Accent to give it">${pal.accents.map((a) => `<option ${a.name === d.accent ? "selected" : ""}>${esc(a.name)}</option>`).join("")}</select><button class="btn ghost" data-action="pp-reassign">${icon("add", "sm")} Reassign accent</button></div>
-      <div class="row"><input id="pp-spread" aria-label="Accent spread rule" placeholder="accent spread, e.g. favour greens for props" value="${esc(d.spread)}"><button class="btn ghost" data-action="pp-spread">${icon("add", "sm")} Add rule</button></div>
-      <ul class="changes">${d.changes.map((ch, i) => `<li>${describeChange(ch)} <button class="btn ghost icon" data-drop-change="${i}" aria-label="Drop this change" title="drop">${icon("close", "sm")}</button></li>`).join("") || `<li class="faint">No change yet</li>`}</ul>
-      <textarea id="pp-note" aria-label="Note for the generator" placeholder="Why? Anything the generator should know">${esc(d.note)}</textarea>
-      <button class="btn approve block" data-action="pp-save" ${d.changes.length && !state.saving ? "" : "disabled"}>${icon("send")} ${state.saving ? "Sending…" : "Send proposal"}</button>
-    </div>`
-    : "";
-  const proposals = pal.proposals.length
-    ? `<div class="card"><h2>${icon("prompt")} Proposals</h2><ul class="proposals">${[...pal.proposals]
-        .reverse()
-        .map(
-          (p) =>
-            `<li><div><b>${esc(p.id)}</b> <span class="badge ${STATUS_TONE[p.status] ?? ""}">${esc(p.status)}</span> <span class="mono">${esc(new Date(p.at).toLocaleString())}</span></div>${p.note ? `<p>${esc(p.note)}</p>` : ""}<ul>${(p.changes ?? []).map((ch) => `<li>${describeChange(ch)}</li>`).join("")}</ul></li>`,
-        )
-        .join("")}</ul></div>`
-    : "";
-  return `${pal.error ? `<div class="banner" role="alert" style="margin-top:14px">${icon("alert")}<span>${esc(pal.error)}</span></div>` : ""}
-    <div class="card"><h2>${icon("palette")} Palette${d.changes.length ? ` <span class="badge wait">preview with ${d.changes.length} change${d.changes.length > 1 ? "s" : ""}</span>` : ""}</h2>${swatchGrid(preview, pal.canPropose)}</div>
-    <h2 class="section">${icon("vfx")} Glowing accents</h2><div class="accents">${accents}</div>
-    ${editor}${proposals}`;
-}
-
-async function saveProposal() {
-  if (state.saving) return;
-  const sent = { changes: [...state.draft2.changes], note: state.draft2.note };
-  state.saving = true;
-  render();
-  try {
-    const res = await post(`${BASE}/api/palette/proposals`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(sent),
-    });
-    const body = (await res.json().catch(() => ({}))) as { id?: string; error?: string };
-    if (!res.ok) {
-      toast(`Not sent: ${body.error ?? res.statusText}`, "error");
-    } else {
-      toast(`Proposal ${body.id} sent`);
-      const d = state.draft2;
-      d.changes = d.changes.filter((c) => !sent.changes.includes(c));
-      if (d.note === sent.note) d.note = "";
-    }
-  } catch {
-    toast("Not sent: the dashboard could not be reached.", "error");
-  }
-  state.saving = false;
-  state.palette = await getJson<PaletteState>("/api/palette");
-  render();
+  return `<div class="card"><h2>${icon("palette")} Palette</h2>${swatchGrid(pal.colours)}</div>
+    <h2 class="section">${icon("vfx")} Glowing accents</h2><div class="accents">${accents}</div>`;
 }
 
 document.addEventListener("click", (event) => {
-  const target = event.target as HTMLElement;
-  const remove = target.closest<HTMLElement>("[data-remove-role]");
-  if (remove) {
-    upsert({ op: "remove", role: remove.dataset.removeRole, name: remove.dataset.removeName });
-    return render();
-  }
-  const drop = target.closest<HTMLElement>("[data-drop-change]");
-  if (drop) {
-    state.draft2.changes.splice(Number(drop.dataset.dropChange), 1);
-    return render();
-  }
-  const d = state.draft2;
-  switch (target.closest<HTMLElement>("[data-action]")?.dataset.action) {
-    case "pp-add":
-      if (!d.name.trim()) return toast("Name the new colour first.", "error");
-      d.changes.push({ op: "add", role: d.role || state.palette?.colours[0]?.role, name: d.name.trim(), hex: d.hex });
-      d.name = "";
-      return render();
-    case "pp-reassign": {
-      const value = d.target.trim();
-      if (!value) return toast("Name an asset or a kind first.", "error");
-      const known = state.palette?.accents ?? [];
-      const isKind = known.some((a) => value in a.byKind);
-      const isAsset = known.some((a) => a.assets.some((x) => x.asset === value));
-      if (!isKind && !isAsset) return toast(`No asset or kind named ${value}.`, "error");
-      d.changes.push({
-        op: "reassign",
-        ...(isKind ? { kind: value } : { asset: value }),
-        accent: d.accent || state.palette?.accents[0]?.name,
-      });
-      d.target = "";
-      return render();
-    }
-    case "pp-spread":
-      if (!d.spread.trim()) return;
-      d.changes.push({ op: "spread", text: d.spread.trim() });
-      d.spread = "";
-      return render();
-    case "secret-forget":
-      forgetSecret();
-      toast("This browser no longer keeps the dashboard secret.");
-      return render();
-    case "pp-save":
-      return void saveProposal();
-  }
-});
-
-document.addEventListener("input", (event) => {
-  const t = event.target as HTMLInputElement;
-  const d = state.draft2;
-  const fields: Record<string, keyof typeof d> = {
-    "pp-name": "name",
-    "pp-hex": "hex",
-    "pp-target": "target",
-    "pp-spread": "spread",
-    "pp-note": "note",
-    "pp-role": "role",
-    "pp-accent": "accent",
-  };
-  const key = fields[t.id];
-  if (key && key !== "changes") (d as Record<string, unknown>)[key] = t.value;
-});
-
-document.addEventListener("change", (event) => {
-  const t = event.target as HTMLInputElement;
-  if (t.dataset.adjustName) {
-    upsert({ op: "adjust", role: t.dataset.adjustRole, name: t.dataset.adjustName, hex: t.value });
-    render();
-  }
-  if (t.dataset.accent) {
-    upsert({ op: "accent", name: t.dataset.accent, hex: t.value });
-    render();
-  }
-  if (t.id === "pp-role" || t.id === "pp-accent")
-    (state.draft2 as Record<string, unknown>)[t.id === "pp-role" ? "role" : "accent"] = t.value;
+  if (!(event.target as HTMLElement).closest('[data-action="secret-forget"]')) return;
+  forgetSecret();
+  toast("This browser no longer keeps the dashboard secret.");
+  render();
 });
 
 const GB = 1024 ** 3;

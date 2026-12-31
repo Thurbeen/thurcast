@@ -22,8 +22,8 @@ export type StylePage = {
   colours: Swatch[] | null;
   accents: Swatch[];
   views: { kind: string; shots: string }[];
-  editOpen: boolean;
-  canPropose: boolean;
+  namesOpen: boolean;
+  directionHref: string;
   palette: string;
 };
 
@@ -109,8 +109,9 @@ function stylePalette(style: StylePage): string {
   if (!style.colours)
     return `<div class="set-panel style-palette"><h3 class="set-label">Palette</h3><p class="dim">No palette in the dashboard config.</p></div>`;
   return `<div class="set-panel style-palette"><h3 class="set-label">Palette</h3>${swatches(style.colours, "colour")}
+<p class="dim">From the dashboard config. New assets take their colours from the direction in force.</p>
 <h3 class="set-label">Glowing accents</h3>${style.accents.length ? swatches(style.accents, "accent") : `<p class="dim">None yet.</p>`}
-<details class="fold style-edit" data-fold="styleEditOpen"${style.editOpen ? " open" : ""}><summary class="btn">Edit palette</summary><div id="palette">${style.palette}</div></details></div>`;
+<details class="fold style-names" data-fold="styleNamesOpen"${style.namesOpen ? " open" : ""}><summary class="btn">Names and uses</summary><div id="palette">${style.palette}</div></details></div>`;
 }
 
 const styleViews = (style: StylePage) =>
@@ -121,11 +122,8 @@ const styleViews = (style: StylePage) =>
     : `<span class="dim">No asset has a picture yet.</span>`;
 
 export function styleBody(style: StylePage): string {
-  const propose = style.canPropose
-    ? `<button type="button" class="btn approve" data-action="style-propose">Propose a change</button>`
-    : `<button type="button" class="btn approve main-action" disabled aria-describedby="propose-off">Propose a change</button><p id="propose-off" class="action-reason muted">Set <span class="mono">palette.proposals</span> in the dashboard config to propose one.</p>`;
   return `<section class="pf-page set-page style-page" aria-label="Style">
-<div class="set-head"><h2>Style</h2>${propose}</div>
+<div class="set-head"><h2>Style</h2><a class="btn approve" data-nav href="${esc(style.directionHref)}">Change the colours</a></div>
 ${stylePalette(style)}
 <div class="set-panel style-facts">${style.direction}<div class="answer"><span class="dim">Profile</span><b>${esc(style.profile ?? "not set")}</b></div>
 <div class="answer"><span class="dim">Pictures per kind</span><div class="style-views">${styleViews(style)}</div></div></div>

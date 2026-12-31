@@ -116,7 +116,6 @@ describe("Style, GPU rental and Projects and storage: read first, edit on reques
             ],
             accents: [{ name: "signal orange", hex: "#ff5a1f" }],
             assign: "crc32",
-            proposals: "_pipeline/palette-proposals.json",
           },
         },
         { id: "default", name: "Meadow", store: makeWorld().store },
@@ -243,8 +242,8 @@ describe("Style, GPU rental and Projects and storage: read first, edit on reques
       try {
         await open("style");
         await browser.until(
-          `document.querySelector('.style-views img') && document.querySelector('[data-action="style-propose"]')`,
-          "the pictures and Propose a change",
+          `document.querySelector('.style-views img') && document.querySelector('.style-page .set-head a')`,
+          "the pictures and Change the colours",
         );
         const shown = await browser.evaluate<{ colours: number; accents: number; pickers: number; kinds: string }>(`({
           colours: document.querySelectorAll('.style-palette [data-swatch="colour"]').length,
@@ -256,19 +255,32 @@ describe("Style, GPU rental and Projects and storage: read first, edit on reques
           { ...shown, kinds: /prop/.test(shown.kinds) },
           { colours: 2, accents: 1, pickers: 0, kinds: true },
         );
-        assert.deepEqual(await browser.evaluate<string[]>(CORAL), ["control Propose a change"]);
-        assert.equal(await browser.evaluate<string>(HEADING_ROW('[data-action="style-propose"]')), "one row");
+        assert.deepEqual(await browser.evaluate<string[]>(CORAL), ["control Change the colours"]);
+        assert.equal(await browser.evaluate<string>(HEADING_ROW(".style-page .set-head a")), "one row");
         assert.ok((await browser.evaluate<number>("document.documentElement.scrollWidth - innerWidth")) <= 0);
       } finally {
         await browser.viewport(viewport("desktop"));
       }
     });
 
-  test("Edit palette shows the pickers, and Propose a change opens them", async () => {
+  test("Style names each colour, edits none, and Change the colours opens the direction", async () => {
     await open("style");
-    await browser.until(`document.querySelector('[data-action="style-propose"]')`, "Propose a change");
-    await browser.evaluate(`document.querySelector('[data-action="style-propose"]').click()`);
-    await browser.until(`${SHOWN('input[type="color"]')}.length > 0`, "the pickers");
+    await browser.until(`document.querySelector('.style-names')`, "the palette");
+    await browser.evaluate(`document.querySelector('.style-names > summary').click()`);
+    await browser.until(`${SHOWN(".swatch b")}.length === 2`, "the names of the colours");
+    assert.equal(
+      await browser.evaluate<number>("document.querySelectorAll('.style-page :is(input, select, textarea)').length"),
+      0,
+    );
+    assert.match(
+      await browser.evaluate<string>("document.querySelector('.style-palette').textContent"),
+      /From the dashboard config\. New assets take their colours from the direction in force\./,
+    );
+    await browser.evaluate(`document.querySelector('.style-page .set-head a').click()`);
+    await browser.until(
+      `location.pathname.endsWith("/ideas") && new URLSearchParams(location.search).get("tab") === "direction"`,
+      "the direction",
+    );
   });
 
   for (const size of SIZES)

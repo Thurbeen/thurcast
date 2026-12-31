@@ -30,8 +30,7 @@ The config is private: keep it outside the repository. The server reads `--confi
     "decisions": "_pipeline/approvals.json",
     "notify": [{ "name": "generator", "command": ["my-notifier", "send", "generator"], "intro": "Queue a redraw." }]
   },
-  "fleet": { "access": { "secret_file": "~/.config/thurcast/fleet-secret" } },
-  "palette": { "proposals": "_pipeline/palette-proposals.json", "notify": [{ "name": "generator", "command": ["my-notifier", "send", "generator"] }] }
+  "fleet": { "access": { "secret_file": "~/.config/thurcast/fleet-secret" } }
 }
 ```
 
@@ -45,9 +44,9 @@ The files other tools write or read:
 | `progress.running`, `driver`, `driver_env`, `queue_file` | A regular expression on process command lines whose group 1 names the manifest running now; the process that runs the queue and its environment variable that lists it; the queue file read when the driver is not running. |
 | `qa.findings`, `qa.reviewed` | Written by the QA agent: findings (`id`, `asset`, `view`, `round`, `pass`, `file`, `severity`, `status`, `what`, `fix`, `queued_as`; a finding with no `view` covers every view of its round), and a glob of files listing the images it looked at as `asset`, `view`, `round`. An asset whose views QA has not all listed never reaches the review queue. |
 | `review.decisions` | Written by the dashboard, read by the generator: see [review decisions](#review-decisions). |
-| `review.notify`, `palette.notify` | Commands run on every comment or proposal, with `intro` and the message as the last argument. |
+| `review.notify` | Commands run on every comment, with `intro` and the message as the last argument. |
 | `palette.assign` | `crc32`: an asset with no drawn accent is planned to get `accents[crc32(id) % count]`. A manifest asset's `accent` records the accent it was drawn with, and wins. |
-| `palette.proposals` | `{"version": 1, "proposals": [{"id", "at", "status", "note", "changes", "notified"}]}`. The dashboard never edits the palette: it appends a proposal, and the generator records its status (`proposed`, `sampled`, `accepted`, `rejected`). |
+| `palette.proposals`, `palette.notify` | No longer read. A config that still has them loads, and the file it names stays on disk as it is. |
 
 ## Several projects
 
@@ -292,7 +291,7 @@ Appearance (`/settings/appearance`) makes the page light, dark, or as the system
 
 Access and limits (`/settings/access`) shows who may act, whether renting is on and up to what ceiling, the agent cap, and the audit file with the rate limit. It changes nothing itself: renting is changed on GPU rental, the agent cap with `thurcast rental agent-cap USD`, and the rest in the config.
 
-Style, GPU rental and Projects and storage show what is set first and open an editor only on request. Style shows the palette, the glowing accents, the profile and up to four pictures of each kind; the colour pickers and the proposal open behind Edit palette or Propose a change. GPU rental shows the renting switch, the spend against `rentals.ceiling` and each account's enabled switch. An account is added in a dialog, and its key, test, order, ceiling and removal are in its row menu. The store ceiling opens in a dialog behind Change the ceiling; an empty amount removes it, and nothing is rented without one. Projects and storage shows each project with its mark, its folders, its asset count and up to three pictures; the folder changes open behind the project's Edit, and the default bulk root behind its own fold.
+Style, GPU rental and Projects and storage show what is set first and open an editor only on request. Style shows the palette, the glowing accents, the profile and up to four pictures of each kind; the name of each colour and the assets of each accent open behind Names and uses. These are the colours of the dashboard config, and the page changes none of them. The colours of new assets come from the [direction](direction.md) in force: Change the colours opens it, and your agent changes it from the chat. GPU rental shows the renting switch, the spend against `rentals.ceiling` and each account's enabled switch. An account is added in a dialog, and its key, test, order, ceiling and removal are in its row menu. The store ceiling opens in a dialog behind Change the ceiling; an empty amount removes it, and nothing is rented without one. Projects and storage shows each project with its mark, its folders, its asset count and up to three pictures; the folder changes open behind the project's Edit, and the default bulk root behind its own fold.
 
 A folder change writes `store`, `bulk` or `bulk_root` in the config and never moves, copies or deletes a file: a synced store loses its server copy of any file moved out of it, so moving is left to the person. The previous config is first copied to `$XDG_STATE_HOME/<config folder name>/config-backups/`, never beside it. A change is refused while a run of the project holds the runner lock or one of its batches runs or waits.
 

@@ -11,7 +11,6 @@ import {
   readBatchManifests,
   readCoverage,
   readManifest,
-  readPaletteProposals,
 } from "../src/store.ts";
 import { parseFindings, parseJob, parseJobResult, parseReviews } from "../src/documents.ts";
 import { makeStore } from "./fixture-store.ts";
@@ -66,7 +65,6 @@ test("the readers load a store as it is laid out today", () => {
     [2, 1, 1, 0, 2],
   );
 
-  assert.equal(readPaletteProposals(store), undefined);
   assert.deepEqual(
     readBatchManifests(store).map((b) => [b.name, b.manifest.round, b.manifest.assets.length]),
     [["full", "full", 1]],
@@ -112,30 +110,6 @@ test("a manifest that declares a version other than 2 is rejected on its version
     () => readManifest(store, "hero"),
     (error: unknown) => error instanceof ContractError && error.fields.join() === "/version",
   );
-});
-
-test("palette proposals are read when the file is there", () => {
-  const store = makeStore();
-  const path = join(store, "_pipeline", "palette-proposals.json");
-  writeFileSync(
-    path,
-    JSON.stringify({
-      version: 1,
-      proposals: [
-        {
-          id: "p1",
-          at: "2026-12-15T10:00:00+00:00",
-          status: "proposed",
-          note: "",
-          changes: [{ op: "adjust", name: "bone", to: "#eeeeee" }],
-          notified: { painter: true },
-        },
-      ],
-    }),
-  );
-  assert.equal(readPaletteProposals(store)?.proposals[0]?.id, "p1");
-  edit(path, (d) => (at(d, "proposals", 0).changes = "none"));
-  rejects(() => readPaletteProposals(store), "/proposals/0/changes", "palette-proposals.json");
 });
 
 test("a manifest with a missing or mistyped field is rejected with the field named", () => {

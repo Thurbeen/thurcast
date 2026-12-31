@@ -43,7 +43,6 @@ A file is `unreadable` when it is not a regular file, cannot be opened, or a lin
 | `closed-findings` | `_pipeline/closed-findings.json`: the [QA findings a person closed](dashboard.md#close-a-qa-finding), each with who closed it and when | the dashboard |
 | `version-numbers` | `_pipeline/version-numbers.json`: the [fixed version number](pipeline.md#fixed-version-numbers) of each step whose round holds no `version` | `thurcast store pin-versions`; the runner, for a step that joins such a round later |
 | `project-id` | `_pipeline/project-id.json`: the id that names the project outside its store, 32 random hex characters. It is made once and never replaced, and a moved or copied project keeps it | `init`, or `thurcast store pin-versions` in an older store |
-| `palette-proposals` | `_pipeline/palette-proposals.json` | the review dashboard |
 | `batch-manifest` | `_pipeline/manifests/<name>.json` | the store's own scripts |
 | `manifest` | `<asset>/manifest.json`, version 2 | the [runner](runner.md) |
 | `reviews` | `_pipeline/reviews.json`: QA passes, approvals and redo requests per output file | the dashboard and the QA agents |
@@ -121,7 +120,7 @@ A project is one store. The contract has no document that spans projects; the li
   <asset>/manifest.json            rounds.<round>.stages.<stage>.files{path: sha256}
   <asset>/<stage>/<round>/<file>   the paths a manifest names, hard links to work/
   <asset>/work/<round>/<file>      what the pipeline wrote
-  _pipeline/approvals.json  coverage.json  palette-proposals.json
+  _pipeline/approvals.json  coverage.json
   _pipeline/manifests/*.json  logs/*.log
 ```
 

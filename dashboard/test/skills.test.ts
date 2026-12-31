@@ -20,7 +20,7 @@ const WITHOUT_A_COMMAND: Record<string, string> = {
   "review.winner": "review approve ASSET ROUND STAGE --try N does it",
   "review.images": "a person reviews images on the page until the decision commands exist",
   "review.findings": "QA findings are read on the page, and only a person closes one",
-  "review.palette": "the palette is edited on the page",
+  "review.palette": "a look at the palette of the dashboard config; the colours of new assets are in direction show",
   "assets.files": "sheet, run list and gate list give the pictures and their absolute paths",
   "assets.provenance": "run list gives the inputs and outputs of each step",
   "assets.check": MOVES_IN,

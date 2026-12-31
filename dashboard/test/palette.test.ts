@@ -1,19 +1,6 @@
 import assert from "node:assert/strict";
 import type { ChildProcess } from "node:child_process";
-import {
-  chmodSync,
-  closeSync,
-  existsSync,
-  mkdirSync,
-  fstatSync,
-  mkdtempSync,
-  openSync,
-  readdirSync,
-  readFileSync,
-  rmSync,
-  statSync,
-  writeFileSync,
-} from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { after, before, describe, test } from "node:test";
@@ -21,6 +8,7 @@ import { crc32 } from "node:zlib";
 import { startDashboard } from "./dashboard-server.ts";
 
 const PNG = Buffer.from("89504e470d0a1a0a", "hex");
+const PROPOSALS_OF_BEFORE = '{"version":1,"proposals":[{"id":"pp-1","status":"sampled","changes":"cut sho';
 const ACCENTS = ["signal orange", "leaf green", "sky blue"];
 
 function writeJson(path: string, data: unknown) {
@@ -28,15 +16,6 @@ function writeJson(path: string, data: unknown) {
   writeFileSync(path, JSON.stringify(data));
 }
 
-type Proposal = {
-  id: string;
-  status: string;
-  at: string;
-  note: string;
-  changes: Record<string, string>[];
-  notified?: Record<string, boolean>;
-  sample_round?: string;
-};
 type Palette = {
   configured: boolean;
   colours: { role: string; name: string; hex: string }[];
@@ -47,24 +26,15 @@ type Palette = {
     byKind: Record<string, number>;
     assets: { asset: string; kind: string; source: string; image?: string }[];
   }[];
-  proposals: Proposal[];
 };
 
-describe("palette overview and proposals", () => {
+describe("palette overview", () => {
   let root: string;
   let store: string;
   let base: string;
   let server: ChildProcess;
   const proposalsPath = () => join(store, "_pipeline", "palette-proposals.json");
-  const sent = () =>
-    existsSync(join(root, "sent")) ? readFileSync(join(root, "sent"), "utf8").split("\0").filter(Boolean) : [];
   const get = async <T>(path: string): Promise<T> => (await fetch(`${base}${path}`)).json() as Promise<T>;
-  const propose = (body: unknown, headers: Record<string, string> = {}) =>
-    fetch(`${base}/api/palette/proposals`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", ...headers },
-      body: JSON.stringify(body),
-    });
 
   before(async () => {
     root = mkdtempSync(join(tmpdir(), "thurcast-palette-"));
@@ -87,21 +57,7 @@ describe("palette overview and proposals", () => {
       mkdirSync(join(store, asset, "work", "p1"), { recursive: true });
       writeFileSync(join(store, asset, "work", "p1", "concept.png"), PNG);
     }
-    writeJson(proposalsPath(), {
-      version: 1,
-      generator: { sampler: "kept" },
-      proposals: [
-        { id: "pp-0", status: "rejected", changes: "not a list" },
-        {
-          id: "pp-1",
-          at: "2026-12-14T10:00:00+00:00",
-          status: "sampled",
-          note: "earlier",
-          changes: [{ op: "remove", role: "Base", name: "slate grey" }],
-          sample_round: "pal2",
-        },
-      ],
-    });
+    writeFileSync(proposalsPath(), PROPOSALS_OF_BEFORE);
     const notify = join(root, "notify");
     writeFileSync(notify, `#!/bin/sh\nfor a in "$@"; do printf '%s\\0' "$a" >> "${join(root, "sent")}"; done\n`);
     chmodSync(notify, 0o755);
@@ -168,85 +124,20 @@ describe("palette overview and proposals", () => {
     );
   });
 
-  test("a proposal is appended atomically, keeps the generator's statuses and sends one message", async (t) => {
-    const oldFile = openSync(proposalsPath(), "r");
-    t.after(() => closeSync(oldFile));
-    const res = await propose({
-      note: "/compact warmer bases",
-      changes: [
-        { op: "adjust", role: "Base", name: "slate grey", hex: "#3a3236" },
-        { op: "add", role: "Regular", name: "ash rose", hex: "#7a4b55" },
-        { op: "remove", role: "Regular", name: "plum violet" },
-        { op: "accent", name: "leaf green", hex: "#5ee82a" },
-        { op: "reassign", kind: "prop", accent: "signal orange" },
-        { op: "reassign", asset: "ghoul", accent: "sky blue" },
-        { op: "spread", text: "favour greens for props" },
-      ],
-    });
-    assert.equal(res.status, 200);
-    const created = (await res.json()) as Proposal;
-    assert.match(created.id, /^pp-\d+$/);
-    assert.notEqual(created.id, "pp-1");
-    const file = JSON.parse(readFileSync(proposalsPath(), "utf8")) as { proposals: Proposal[] };
-    assert.equal(file.proposals[1].status, "sampled");
-    assert.equal(file.proposals[1].sample_round, "pal2");
-    assert.deepEqual(
-      (file as unknown as { generator: unknown }).generator,
-      { sampler: "kept" },
-      "keys the generator added are kept",
-    );
-    const saved = file.proposals.at(-1);
-    assert.equal(saved?.status, "proposed");
-    assert.equal(saved?.changes.length, 7);
-    assert.deepEqual(saved?.notified, { images: true });
-    assert.notEqual(
-      statSync(proposalsPath()).ino,
-      fstatSync(oldFile).ino,
-      "written to a new file, then renamed over the old one",
-    );
-    assert.deepEqual(
-      readdirSync(join(store, "_pipeline")).filter((f) => f.endsWith(".tmp")),
-      [],
-    );
-    const messages = sent();
-    assert.equal(messages[0], "concept-images");
-    assert.equal(messages.length, 2, "one message");
-    assert.match(messages[1], new RegExp(`${created.id}`));
-    assert.ok(!messages[1].startsWith("/"));
-    const listed = (await get<Palette>("/api/palette")).proposals;
-    assert.deepEqual(
-      listed.map((p) => [p.id, p.status]),
-      [
-        ["pp-0", "rejected"],
-        ["pp-1", "sampled"],
-        [created.id, "proposed"],
-      ],
-    );
-    assert.deepEqual(listed[0].changes, [], "a malformed proposal from the file is shown without its changes");
+  test("a config that still names a proposals file loads, and the file stays on disk, unread", async () => {
+    const palette = await get<Record<string, unknown>>("/api/palette");
+    assert.deepEqual(Object.keys(palette).sort(), ["accents", "colours", "configured"]);
+    assert.equal(readFileSync(proposalsPath(), "utf8"), PROPOSALS_OF_BEFORE);
   });
 
-  test("malformed or cross-origin proposals are refused and write nothing", async () => {
-    const before = readFileSync(proposalsPath(), "utf8");
-    for (const body of [
-      null,
-      {},
-      { changes: [] },
-      { changes: [{ op: "add", role: "Base", name: "x", hex: "red" }] },
-      { changes: [{ op: "explode" }] },
-      { changes: [{ op: "reassign", accent: "leaf green" }] },
-      { changes: [{ op: "accent", name: "no such accent", hex: "#123456" }] },
-      { changes: [{ op: "reassign", asset: "no-such-asset", accent: "leaf green" }] },
-      { changes: [{ op: "reassign", kind: "no-such-kind", accent: "leaf green" }] },
-      { changes: [{ op: "remove", role: "Base", name: "no such colour" }] },
-      { changes: [{ op: "adjust", role: "Regular", name: "ink black", hex: "#123456" }] },
-    ]) {
-      assert.equal((await propose(body)).status, 400, JSON.stringify(body));
-    }
-    assert.equal(
-      (await propose({ note: "x", changes: [{ op: "spread", text: "more blue" }] }, { Origin: "http://evil.test" }))
-        .status,
-      403,
-    );
-    assert.equal(readFileSync(proposalsPath(), "utf8"), before);
+  test("no route records a palette proposal", async () => {
+    const answer = await fetch(`${base}/api/palette/proposals`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ changes: [{ op: "spread", text: "more blue" }] }),
+    });
+    assert.equal(answer.status, 405);
+    assert.equal(readFileSync(proposalsPath(), "utf8"), PROPOSALS_OF_BEFORE);
+    assert.equal(existsSync(join(root, "sent")), false, "no command is run");
   });
 });

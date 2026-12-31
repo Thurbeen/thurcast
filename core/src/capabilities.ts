@@ -253,10 +253,11 @@ export const CAPABILITIES: Capability[] = [
     limit:
       "only a person closes a finding, on the page: no command does it and the route refuses an agent; the file of the QA agent is never written",
   }),
-  entry("review.palette", "review", "See the colour palette and propose a change", {
+  entry("review.palette", "review", "See the colour palette and where each accent is used", {
     pages: ["/settings/style"],
-    file: "_pipeline/palette-proposals.json",
-    routes: ["GET /api/palette", "POST /api/palette/proposals"],
+    routes: ["GET /api/palette"],
+    limit:
+      "for reading only: these are the colours of the dashboard config; the direction in force sets the colours of new assets and changes nothing here",
   }),
   entry("assets.ideas", "assets", "Collect images, GIFs, assets and written ideas as drafts, in groups", {
     pages: ["/ideas"],
@@ -678,8 +679,6 @@ export const POST_BODIES: Record<string, string> = {
     '{"asset":"ASSET","round":"ROUND","decision":"approve|comment","comment?":"TEXT","view_comments?":{"VIEW":"TEXT"},"text?":"TEXT"}',
   "POST /api/designs/pick": '{"asset":"ASSET","round":"ROUND","design":1,"replace?":true,"restore?":true}',
   "POST /api/onboarding/project": '{"id":"ID","name":"NAME","profile":"PROFILE","store":"PATH","bulk?":"PATH"}',
-  "POST /api/palette/proposals":
-    '{"changes":[{"op":"add|remove|adjust|accent|reassign","role?":"ROLE","name?":"NAME","hex?":"#rrggbb"}],"note?":"TEXT"}',
   "POST /api/runs/start": '{"dry_run?":true,"batch?":"BATCH"}',
   "POST /api/runs/stop-waiting": "{}",
   "POST /api/settings/rental/accounts":

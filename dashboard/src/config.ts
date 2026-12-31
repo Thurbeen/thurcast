@@ -41,8 +41,6 @@ export type Palette = {
   colours: Swatch[];
   accents: { name: string; hex: string }[];
   assign?: "crc32";
-  proposals?: string;
-  notify: Notify[];
 };
 
 type Raw = {
@@ -74,8 +72,6 @@ type Raw = {
     colours?: Swatch[];
     accents?: { name: string; hex: string }[];
     assign?: string;
-    proposals?: string;
-    notify?: { name: string; command: string[]; intro?: string }[];
   };
 };
 
@@ -249,8 +245,6 @@ function loadProject(raw: Raw): Config {
           colours: raw.palette.colours ?? [],
           accents: raw.palette.accents ?? [],
           assign: raw.palette.assign === "crc32" ? "crc32" : undefined,
-          proposals: under(raw.palette.proposals),
-          notify: (raw.palette.notify ?? []).map((n) => ({ name: n.name, command: n.command, intro: n.intro ?? "" })),
         }
       : undefined,
   };
